@@ -1,0 +1,546 @@
+:root {
+    color-scheme: light;
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    background: #f5f5ef;
+    color: #203329;
+    --surface: #fffefa;
+    --border: #dce4d8;
+    --muted: #52665a;
+    --accent: #23553f;
+    --accent-hover: #183f2d;
+    --selected: #e4efe3;
+    --focus: #2e7f59;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    line-height: 1.5;
+}
+
+:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+}
+
+button,
+input,
+select {
+    color: inherit;
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+a {
+    color: var(--accent);
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+    line-height: 1.2;
+    font-weight: 650;
+    letter-spacing: -0.025em;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: fit-content;
+    max-width: 100%;
+    color: inherit;
+    margin: 0;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+
+.brand-mark {
+    flex: 0 0 2rem;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.55rem;
+    background:
+        linear-gradient(#d7e9dc, #d7e9dc) 0.45rem 0.55rem / 0.8rem 2px no-repeat,
+        linear-gradient(#d7e9dc, #d7e9dc) 0.65rem 0.95rem / 0.9rem 2px no-repeat,
+        linear-gradient(#d7e9dc, #d7e9dc) 0.85rem 1.35rem / 0.7rem 2px no-repeat,
+        var(--accent);
+}
+
+.login-page {
+    display: grid;
+    min-height: 100vh;
+    min-height: 100svh;
+    place-items: center;
+    padding: 1.5rem;
+    background: radial-gradient(ellipse at 25% 0%, #e0ebdd, #f5f5ef 68%);
+}
+
+.login-card {
+    width: min(100%, 26rem);
+    padding: clamp(1.5rem, 6vw, 2.7rem);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    box-shadow: 0 1rem 4rem #27432d12;
+}
+
+.login-card h1 {
+    margin: 2.1rem 0 1.35rem;
+}
+
+.login-card form,
+.field {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.login-card form {
+    gap: 1rem;
+}
+
+.field label {
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.field input,
+.field select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #becdc1;
+    border-radius: 0.45rem;
+    background: white;
+}
+
+.primary-button {
+    min-height: 2.75rem;
+    padding: 0.6rem 1rem;
+    border: 1px solid var(--accent);
+    border-radius: 0.45rem;
+    background: var(--accent);
+    color: white;
+    font-weight: 650;
+}
+
+.primary-button:hover:not(:disabled) {
+    background: var(--accent-hover);
+}
+
+.form-error {
+    margin: 0;
+    color: #a33228;
+    font-size: 0.9rem;
+}
+
+.app-shell {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    min-height: 100vh;
+}
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    padding: 1.6rem 1rem 1rem;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+}
+
+.sidebar > .brand {
+    margin-inline: 0.5rem;
+}
+
+.navigation {
+    display: grid;
+    gap: 1.4rem;
+}
+
+.navigation-group {
+    display: grid;
+    gap: 0.2rem;
+}
+
+.navigation-group h2 {
+    margin: 0 0 0.25rem 0.6rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.navigation a {
+    display: block;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.7rem;
+    border-radius: 0.45rem;
+    color: inherit;
+    font-size: 0.94rem;
+    text-decoration: none;
+}
+
+.navigation a:hover {
+    background: #edf2eb;
+}
+
+.navigation a[aria-current] {
+    background: var(--selected);
+    color: var(--accent-hover);
+    font-weight: 650;
+}
+
+.account {
+    display: grid;
+    gap: 0.5rem;
+    margin-top: auto;
+    padding: 1rem 0.5rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.account-identity {
+    display: grid;
+    min-width: 0;
+}
+
+.account-name {
+    font-size: 0.9rem;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.account-role {
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+.account-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-inline-start: -0.55rem;
+}
+
+.text-button {
+    flex: none;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.55rem;
+    border: 0;
+    border-radius: 0.4rem;
+    background: none;
+    color: var(--accent);
+    font-size: 0.9rem;
+}
+
+.text-button:hover:not(:disabled) {
+    background: var(--selected);
+}
+
+.main-content {
+    width: 100%;
+    max-width: 94rem;
+    padding: clamp(1.2rem, 3.3vw, 3.2rem);
+}
+
+.page-header {
+    margin: 0 0 1.35rem;
+}
+
+.module-panel {
+    display: grid;
+    min-height: 16rem;
+    align-content: center;
+    justify-items: center;
+    gap: 0.7rem;
+    padding: 1.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.85rem;
+    background: var(--surface);
+    text-align: center;
+}
+
+.empty-mark {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    background:
+        linear-gradient(#809c87, #809c87) 0.58rem 0.68rem / 1.1rem 1px no-repeat,
+        linear-gradient(#809c87, #809c87) 0.58rem 1.07rem / 1.2rem 1px no-repeat,
+        linear-gradient(#809c87, #809c87) 0.58rem 1.46rem / 0.8rem 1px no-repeat,
+        #f0f4ed;
+}
+
+.module-panel p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.directory {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.directory-card {
+    min-width: 0;
+    border: 1px solid var(--border);
+    border-radius: 0.85rem;
+    background: var(--surface);
+}
+
+.directory-heading,
+.directory-pagination {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.9rem 1.15rem;
+}
+
+.directory-heading {
+    justify-content: space-between;
+}
+
+.directory-heading h2,
+.edit-dialog h2 {
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 650;
+}
+
+.directory-status {
+    margin: 0;
+    padding: 1rem 1.15rem;
+    color: var(--muted);
+}
+
+.directory-table-wrap {
+    overflow: auto;
+}
+
+.directory-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.94rem;
+    text-align: left;
+}
+
+.directory-table th,
+.directory-table td {
+    padding: 0.55rem 1.15rem;
+    border-top: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.directory-table th {
+    background: #f0f4ed;
+    white-space: nowrap;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.directory-actions {
+    white-space: nowrap;
+}
+
+.directory-pagination {
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.directory-pagination > span {
+    margin-inline-end: auto;
+}
+
+.directory-pagination button:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+.workflow-directory {
+    display: grid;
+    grid-template-columns: minmax(13rem, 0.32fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.workflow-heading,
+.workflow-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.workflow-heading {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.workflow-list {
+    margin: 0;
+    padding: 0 0.65rem 0.65rem;
+    list-style: none;
+}
+
+.workflow-list:empty {
+    display: none;
+}
+
+.workflow-list button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    width: 100%;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.workflow-list button[aria-current] {
+    background: var(--selected);
+    color: var(--accent-hover);
+    font-weight: 650;
+}
+
+.workflow-lock {
+    flex: none;
+    padding: 0.12rem 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: #f0f4ed;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 550;
+    white-space: nowrap;
+}
+
+@media (max-width: 66rem) {
+    .workflow-directory {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.edit-dialog {
+    width: min(31rem, calc(100% - 2rem));
+    max-height: calc(100% - 2rem);
+    padding: 1.45rem;
+    border: 1px solid var(--border);
+    border-radius: 0.85rem;
+    background: var(--surface);
+    color: inherit;
+}
+
+.edit-dialog::backdrop {
+    background: #192b22a8;
+}
+
+.edit-dialog form {
+    display: grid;
+    gap: 0.95rem;
+}
+
+.edit-dialog p {
+    margin: 0;
+}
+
+.edit-dialog fieldset {
+    margin: 0;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 0.45rem;
+}
+
+.edit-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 0.9rem;
+}
+
+.skill-options,
+.dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 0.9rem;
+}
+
+.check-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 1.75rem;
+}
+
+.check-field input {
+    accent-color: var(--accent);
+}
+
+.dialog-actions {
+    justify-content: flex-end;
+    padding-top: 0.35rem;
+}
+
+.toast {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    max-width: min(24rem, calc(100vw - 2rem));
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    box-shadow: 0 0.4rem 1.6rem #27432d20;
+}
+
+@media (max-width: 42rem) {
+    .app-shell {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: start;
+    }
+
+    .sidebar {
+        gap: 1rem;
+        padding: 1rem;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .navigation {
+        gap: 0.65rem;
+    }
+
+    .navigation-group {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.2rem;
+    }
+
+    .navigation-group h2 {
+        width: 100%;
+        margin-bottom: 0;
+    }
+
+    .account {
+        padding-top: 0.5rem;
+    }
+}

@@ -1,0 +1,109 @@
+{% set can_edit = user.role == 'admin' %}
+<div id="workflow-directory" class="workflow-directory" hidden>
+    <section class="directory-card" aria-labelledby="workflow-list-title">
+        <header class="directory-heading">
+            <h2 id="workflow-list-title">工作流列表</h2>
+            {% if can_edit %}
+                <button id="create-workflow" class="primary-button" type="button">新建工作流</button>
+            {% endif %}
+        </header>
+        <p id="workflow-list-status" class="directory-status" role="status" hidden></p>
+        <ul id="workflow-list" class="workflow-list"></ul>
+        <footer id="workflow-pagination" class="directory-pagination" aria-label="工作流列表分页" hidden>
+            <span data-page-summary></span>
+            <button class="text-button" type="button" data-prev>上一页</button>
+            <button class="text-button" type="button" data-next>下一页</button>
+        </footer>
+    </section>
+    <section id="workflow-detail" class="directory-card" aria-labelledby="workflow-name" hidden>
+        <header class="directory-heading">
+            <div class="workflow-heading">
+                <h2 id="workflow-name">环节</h2>
+                <span id="workflow-lock" class="workflow-lock" hidden>已锁定</span>
+            </div>
+            {% if can_edit %}
+                <div id="workflow-actions" class="workflow-actions" hidden>
+                    <button id="rename-workflow" class="text-button" type="button">修改名称</button>
+                    <button id="create-workflow-step" class="primary-button" type="button">新增环节</button>
+                </div>
+            {% endif %}
+        </header>
+        <p id="workflow-detail-status" class="directory-status" role="status" hidden></p>
+        <div class="directory-table-wrap">
+            <table id="workflow-steps" class="directory-table" aria-label="环节列表" hidden>
+                <thead>
+                    <tr>
+                        <th scope="col">顺序</th>
+                        <th scope="col">环节</th>
+                        <th scope="col">主责工种</th>
+                        <th scope="col">参与工种</th>
+                        <th scope="col">理论用时</th>
+                        <th scope="col">需录制棚</th>
+                        {% if can_edit %}<th id="workflow-step-actions" scope="col" hidden>操作</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% if can_edit %}
+    <dialog id="workflow-dialog" class="edit-dialog" aria-labelledby="workflow-dialog-title">
+        <form>
+            <h2 id="workflow-dialog-title">新建工作流</h2>
+            <div class="field">
+                <label for="workflow-edit-name">工作流名称</label>
+                <input id="workflow-edit-name" name="name" required autofocus>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="workflow-step-dialog" class="edit-dialog" aria-labelledby="workflow-step-dialog-title">
+        <form>
+            <h2 id="workflow-step-dialog-title">新增环节</h2>
+            <div class="field">
+                <label for="workflow-step-name">环节名称</label>
+                <input id="workflow-step-name" name="name" required autofocus>
+            </div>
+            <div class="edit-fields">
+                <div class="field">
+                    <label for="workflow-step-sort">顺序</label>
+                    <input id="workflow-step-sort" name="sort" type="number" min="0" step="1" required>
+                </div>
+                <div class="field">
+                    <label for="workflow-step-duration">理论用时（小时）</label>
+                    <input id="workflow-step-duration" name="duration_hours" type="number" min="0" step="1" required>
+                </div>
+            </div>
+            <div class="field">
+                <label for="workflow-step-primary">主责工种</label>
+                <select id="workflow-step-primary" name="primary_skill_id" required></select>
+            </div>
+            <fieldset>
+                <legend>参与工种</legend>
+                <div id="workflow-step-participants" class="skill-options"></div>
+            </fieldset>
+            <label class="check-field"><input type="checkbox" name="needs_room"> 需要录制棚</label>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="delete-workflow-step-dialog" class="edit-dialog" aria-labelledby="delete-workflow-step-title">
+        <form>
+            <h2 id="delete-workflow-step-title">删除环节</h2>
+            <p id="delete-workflow-step-message"></p>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel autofocus>取消</button>
+                <button class="primary-button" type="submit">删除环节</button>
+            </div>
+        </form>
+    </dialog>
+{% endif %}

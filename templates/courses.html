@@ -1,0 +1,320 @@
+{% set can_edit_courses = user.role == 'admin' %}
+<div id="course-directory" class="directory" hidden>
+    <section id="course-list-panel" class="directory-card" aria-label="课程列表">
+        <header class="directory-heading">
+            <div class="course-filter field">
+                <label for="course-subject-filter">学科</label>
+                <select id="course-subject-filter"><option value="">全部学科</option></select>
+            </div>
+            {% if can_edit_courses %}
+                <div class="course-actions">
+                    <button id="batch-create-course" class="text-button" type="button" disabled>批量建课</button>
+                    <button id="create-course" class="primary-button" type="button" disabled>新建课程</button>
+                </div>
+            {% endif %}
+        </header>
+        <p id="course-filter-status" class="directory-status" role="status" hidden></p>
+        <p id="course-list-status" class="directory-status" role="status" hidden></p>
+        <div class="directory-table-wrap">
+            <table id="course-list-table" class="directory-table" aria-label="课程列表" hidden>
+                <thead><tr>
+                    <th scope="col">课程名称</th>
+                    <th scope="col">学科</th>
+                    <th scope="col">目标上架日</th>
+                </tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <footer id="course-list-pagination" class="directory-pagination" aria-label="课程列表分页" hidden>
+            <span data-page-summary></span>
+            <button class="text-button" type="button" data-prev>上一页</button>
+            <button class="text-button" type="button" data-next>下一页</button>
+        </footer>
+    </section>
+
+    <div id="course-detail-panel" class="directory" hidden>
+        <a class="course-back" href="#/courses">返回课程列表</a>
+        <section class="directory-card" aria-labelledby="course-detail-name">
+            <header class="directory-heading">
+                <h2 id="course-detail-name">课程资料</h2>
+                {% if can_edit_courses %}
+                    <div id="course-detail-actions" class="course-actions" hidden>
+                        <button id="edit-course" class="text-button" type="button">编辑课程</button>
+                        <button id="delete-course" class="text-button danger-text" type="button">删除课程</button>
+                    </div>
+                {% endif %}
+            </header>
+            <p id="course-detail-status" class="directory-status" role="status" hidden></p>
+            <dl id="course-detail-meta" class="course-meta" hidden>
+                <div><dt>学科</dt><dd id="course-detail-subject"></dd></div>
+                <div><dt>目标上架日</dt><dd id="course-detail-launch"></dd></div>
+                <div id="course-detail-notes-field" class="course-meta-notes" hidden>
+                    <dt>备注</dt><dd id="course-detail-notes"></dd>
+                </div>
+            </dl>
+        </section>
+
+        {% with attachment_scope = "course" %}{% include "attachments.html" %}{% endwith %}
+
+        <section id="course-segments-panel" class="directory-card" aria-labelledby="course-segments-title" hidden>
+            <header class="directory-heading">
+                <h2 id="course-segments-title">段</h2>
+                {% if can_edit_courses %}
+                    <div class="course-actions">
+                        <button id="batch-create-segment" class="text-button" type="button">批量建段</button>
+                        <button id="create-segment" class="primary-button" type="button">新增段</button>
+                    </div>
+                {% endif %}
+            </header>
+            <p id="course-segments-status" class="directory-status" role="status" hidden></p>
+            <div class="directory-table-wrap">
+                <table id="course-segments-table" class="directory-table" aria-labelledby="course-segments-title" hidden>
+                    <thead><tr>
+                        <th scope="col">顺序</th>
+                        <th scope="col">段名称</th>
+                        <th scope="col">段类型</th>
+                        <th scope="col">备注</th>
+                        {% if can_edit_courses %}<th scope="col">操作</th>{% endif %}
+                    </tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <footer id="course-segments-pagination" class="directory-pagination" aria-label="段列表分页" hidden>
+                <span data-page-summary></span>
+                <button class="text-button" type="button" data-prev>上一页</button>
+                <button class="text-button" type="button" data-next>下一页</button>
+            </footer>
+        </section>
+
+        <section id="course-tasks-panel" class="directory-card" aria-labelledby="course-tasks-title" hidden>
+            <header class="directory-heading">
+                <h2 id="course-tasks-title">环节任务</h2>
+                <div class="course-actions">
+                    <div class="field">
+                        <label for="course-task-schedule-filter">排期状态</label>
+                        <select id="course-task-schedule-filter">
+                            <option value="1">未排期任务</option>
+                            <option value="0">已排期任务</option>
+                            <option value="">全部任务</option>
+                        </select>
+                    </div>
+                    {% if can_edit_courses %}
+                        <button id="open-batch-assignment" type="button" class="text-button" aria-describedby="batch-assignment-selection-status" disabled>批量指派</button>
+                    {% endif %}
+                    <button id="open-batch-deliverable" type="button" class="text-button">批量设置交付物</button>
+                </div>
+            </header>
+            {% if can_edit_courses %}
+                <div class="course-actions batch-assignment-selection">
+                    <span id="batch-assignment-selection-status" role="status">勾选至少两个任务进行批量指派。</span>
+                    <button id="clear-batch-assignment-selection" class="text-button" type="button" hidden>清空选择</button>
+                </div>
+            {% endif %}
+            <p id="course-tasks-status" class="directory-status" role="status" hidden></p>
+            <div class="directory-table-wrap">
+                <table id="course-tasks-table" class="directory-table" aria-labelledby="course-tasks-title" hidden>
+                    <thead><tr>
+                        {% if can_edit_courses %}<th scope="col">选择</th>{% endif %}
+                        <th scope="col">段</th>
+                        <th scope="col">环节</th>
+                        <th scope="col">主责人</th>
+                        <th scope="col">理论用时</th>
+                        <th scope="col">需录制棚</th>
+                        <th scope="col">计划</th>
+                        <th scope="col">状态</th>
+                    </tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <footer id="course-tasks-pagination" class="directory-pagination" aria-label="环节任务分页" hidden>
+                <span data-page-summary></span>
+                <button class="text-button" type="button" data-prev>上一页</button>
+                <button class="text-button" type="button" data-next>下一页</button>
+            </footer>
+        </section>
+    </div>
+</div>
+
+<dialog id="task-detail-dialog" class="edit-dialog" aria-labelledby="task-detail-title">
+    <div class="task-detail-content">
+        <h2 id="task-detail-title">任务详情</h2>
+        <p id="task-detail-status" role="status"></p>
+        <div id="task-detail-data" class="task-detail-content" hidden>
+            <p id="task-detail-target"></p>
+            <dl class="course-meta">
+                <div><dt>状态</dt><dd id="task-detail-state"></dd></div>
+                <div><dt>计划</dt><dd id="task-detail-plan"></dd></div>
+                <div><dt>理论用时</dt><dd id="task-detail-duration"></dd></div>
+                <div><dt>人员</dt><dd id="task-detail-assignees"></dd></div>
+                <div><dt>录制棚</dt><dd id="task-detail-room"></dd></div>
+            </dl>
+            <p id="task-detail-reschedule" class="task-detail-warning" hidden></p>
+            <p id="task-detail-parent" hidden></p>
+            <details id="task-detail-deliverable" hidden>
+                <summary>交付物</summary>
+                <div id="task-deliverable-content" class="task-deliverable-content"></div>
+                <p id="task-deliverable-empty" hidden>暂无交付物。</p>
+                <button id="edit-task-deliverable" class="text-button" type="button" hidden>编辑交付物</button>
+            </details>
+            <div class="task-detail-actions">
+                <button id="task-assign-open" class="text-button" type="button" hidden>指派资源</button>
+                <button id="task-temp-add" class="text-button" type="button" hidden>新增临时环节</button>
+                <button id="task-temp-edit" class="text-button" type="button" hidden>编辑临时环节</button>
+                <button id="task-delete-open" class="text-button danger-button" type="button" hidden>删除任务</button>
+            </div>
+            <form id="task-assign-form" hidden>
+                <fieldset>
+                    <legend id="task-assign-legend"></legend>
+                    <div id="task-temp-fields" class="edit-fields" hidden>
+                        <div class="field">
+                            <label for="task-temp-name">名称</label>
+                            <input id="task-temp-name" name="name" required>
+                        </div>
+                        <div class="field">
+                            <label for="task-temp-duration">理论用时（小时）</label>
+                            <input id="task-temp-duration" name="duration_hours" type="number" min="0" step="1" required>
+                        </div>
+                    </div>
+                    <p id="task-assign-status" role="status"></p>
+                    <div id="task-assign-fields" class="edit-fields"></div>
+                </fieldset>
+                <p id="task-assign-error" class="form-error" role="alert" hidden></p>
+                <div class="dialog-actions">
+                    <button id="task-assign-cancel" class="text-button" type="button">取消</button>
+                    <button id="task-assign-save" class="primary-button" type="submit" disabled>保存</button>
+                </div>
+            </form>
+            <form id="task-delete-form" hidden>
+                <p>确认删除此任务？</p>
+                <p class="form-error" role="alert" hidden></p>
+                <div class="dialog-actions">
+                    <button type="button" class="text-button" data-cancel>取消</button>
+                    <button type="submit" class="danger-button">确认删除</button>
+                </div>
+            </form>
+            <details id="task-status-history">
+                <summary>状态记录</summary>
+                <p id="task-history-empty" hidden>暂无状态记录。</p>
+                <ol id="task-history-list" class="task-history-list"></ol>
+            </details>
+            {% with attachment_scope = "task" %}{% include "attachments.html" %}{% endwith %}
+            <section aria-labelledby="task-detail-capacity-title">
+                <h3 id="task-detail-capacity-title">资源占用与告警</h3>
+                <p id="task-detail-capacity-empty" hidden></p>
+                <div class="directory-table-wrap">
+                    <table id="task-detail-capacity" class="directory-table" aria-labelledby="task-detail-capacity-title" hidden>
+                        <thead><tr>
+                            <th scope="col">日期</th>
+                            <th scope="col">资源</th>
+                            <th scope="col">本任务占用时段</th>
+                            <th scope="col">资源占用 / 容量</th>
+                            <th scope="col">告警</th>
+                        </tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+        <div class="dialog-actions">
+            <button id="task-detail-close" class="text-button" type="button" autofocus>关闭</button>
+        </div>
+    </div>
+</dialog>
+
+{% if can_edit_courses %}
+    <dialog id="batch-assignment-dialog" class="edit-dialog" aria-labelledby="batch-assignment-title">
+        <form>
+            <h2 id="batch-assignment-title">批量指派</h2>
+            <p data-assignment-target></p>
+            <p data-assignment-status role="status" hidden></p>
+            <fieldset data-assignment-fields hidden>
+                <legend>共同工种</legend>
+                <div class="edit-fields"></div>
+            </fieldset>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel autofocus>取消</button>
+                <button class="primary-button" type="submit" disabled>保存指派</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="course-dialog" class="edit-dialog" aria-labelledby="course-dialog-title">
+        <form>
+            <h2 id="course-dialog-title"></h2>
+            <div class="field">
+                <label id="course-title-label" for="course-title">课程名称</label>
+                <input id="course-title" name="title" required autofocus>
+            </div>
+            <div class="edit-fields">
+                <div class="field" data-course-subject>
+                    <label for="course-subject">学科</label>
+                    <select id="course-subject" name="subject_id" required></select>
+                </div>
+                <div class="field">
+                    <label for="course-launch-date">目标上架日</label>
+                    <input id="course-launch-date" name="launch_date" type="date" required>
+                </div>
+                <div class="field" data-batch-count hidden>
+                    <label for="course-count">课程数量</label>
+                    <input id="course-count" name="count" type="number" min="2" max="100" step="1" value="2" disabled required>
+                </div>
+            </div>
+            <div class="field">
+                <label for="course-notes">备注</label>
+                <textarea id="course-notes" name="notes" rows="3"></textarea>
+            </div>
+            <p class="course-form-hint" data-batch-hint hidden>系统会在名称后加序号。</p>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="segment-dialog" class="edit-dialog" aria-labelledby="segment-dialog-title">
+        <form>
+            <h2 id="segment-dialog-title"></h2>
+            <div class="field">
+                <label id="segment-title-label" for="segment-title">段名称</label>
+                <input id="segment-title" name="title" required autofocus>
+            </div>
+            <div class="edit-fields">
+                <div class="field" data-segment-type>
+                    <label for="segment-type">段类型</label>
+                    <select id="segment-type" name="segment_type_id" required></select>
+                </div>
+                <div class="field" data-segment-sort hidden>
+                    <label for="segment-sort">顺序</label>
+                    <input id="segment-sort" name="sort" type="number" min="0" step="1" disabled required>
+                </div>
+                <div class="field" data-batch-count hidden>
+                    <label for="segment-count">段数量</label>
+                    <input id="segment-count" name="count" type="number" min="2" max="100" step="1" value="2" disabled required>
+                </div>
+            </div>
+            <div class="field">
+                <label for="segment-notes">备注</label>
+                <textarea id="segment-notes" name="notes" rows="3"></textarea>
+            </div>
+            <p class="course-form-hint" data-batch-hint hidden>系统会在名称后加序号。</p>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="course-delete-dialog" class="edit-dialog" aria-labelledby="course-delete-title">
+        <form>
+            <h2 id="course-delete-title"></h2>
+            <p id="course-delete-message"></p>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel autofocus>取消</button>
+                <button class="primary-button danger-button" type="submit">确认删除</button>
+            </div>
+        </form>
+    </dialog>
+{% endif %}
+
+{% include "deliverables.html" %}

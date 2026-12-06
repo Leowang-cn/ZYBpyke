@@ -1,0 +1,115 @@
+.calendar-filters {
+    justify-content: flex-start;
+    align-items: flex-end;
+    gap: 0.8rem;
+}
+
+.calendar-resource-field {
+    min-width: min(12rem, 100%);
+    max-width: 100%;
+}
+
+.calendar-table {
+    min-width: 51rem;
+}
+
+.calendar-table tbody th,
+.calendar-table td {
+    vertical-align: top;
+}
+
+.calendar-table tbody th {
+    background: transparent;
+    color: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+.calendar-table td:last-child {
+    width: 40%;
+}
+
+.calendar-table tbody tr:nth-child(even) {
+    background: #f8faf6;
+}
+
+.calendar-table .text-button {
+    display: block;
+    min-height: 2rem;
+    margin-inline-start: -0.5rem;
+    padding-block: 0.1rem;
+}
+
+.calendar-row-detail {
+    display: block;
+    color: var(--muted);
+    font-size: 0.84rem;
+    overflow-wrap: anywhere;
+}
+
+.calendar-time {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.calendar-alerts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-bottom: 0.4rem;
+}
+
+.calendar-alert {
+    display: inline-block;
+    width: fit-content;
+    padding: 0.05rem 0.45rem;
+    border-radius: 0.25rem;
+    background: #f9e8e6;
+    color: #85251e;
+    font-size: 0.84rem;
+    font-weight: 650;
+}
+
+.calendar-task-list {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.calendar-task-list li {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.calendar-pending {
+    margin: 0 1.15rem 1rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid #efc7c2;
+    border-radius: 0.45rem;
+    background: #fff5f4;
+}
+
+.calendar-pending summary {
+    color: #85251e;
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.calendar-pending .calendar-task-list {
+    max-height: 13rem;
+    overflow: auto;
+    margin-top: 0.5rem;
+    padding: 0.25rem;
+}
+
+.calendar-day-actions .calendar-reset {
+    margin-inline-end: auto;
+}
+
+
+.calendar-task-link {
+    min-height: 0;
+    padding: 0;
+    text-align: left;
+}

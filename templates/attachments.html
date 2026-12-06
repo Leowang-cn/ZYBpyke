@@ -1,0 +1,36 @@
+<section id="{{ attachment_scope }}-attachments" class="{{ 'directory-card ' if attachment_scope == 'course' }}attachments"
+         aria-labelledby="{{ attachment_scope }}-attachments-title" hidden>
+    <header class="attachment-heading">
+        <h3 id="{{ attachment_scope }}-attachments-title">附件</h3>
+        <div class="attachment-actions" data-write hidden>
+            <button class="text-button" type="button" data-link-open>添加外链</button>
+            <label class="attachment-upload">上传文件
+                <input type="file" multiple aria-label="上传文件" data-upload-files>
+            </label>
+        </div>
+    </header>
+    <form data-link-form hidden>
+        <div class="edit-fields">
+            <div class="field">
+                <label for="{{ attachment_scope }}-link-name">名称</label>
+                <input id="{{ attachment_scope }}-link-name" name="name" required>
+            </div>
+            <div class="field">
+                <label for="{{ attachment_scope }}-link-url">链接地址</label>
+                <input id="{{ attachment_scope }}-link-url" type="url" name="url" required>
+            </div>
+        </div>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="attachment-actions">
+            <button class="text-button" type="button" data-link-cancel>取消</button>
+            <button class="primary-button" type="submit">保存外链</button>
+        </div>
+    </form>
+    <p data-attachment-status role="status" hidden></p>
+    <ul data-attachment-list class="attachment-list"></ul>
+    <nav data-attachment-pagination class="directory-pagination" aria-label="附件分页" hidden>
+        <button class="text-button" type="button" data-previous>上一页</button>
+        <span data-page-number></span>
+        <button class="text-button" type="button" data-next>下一页</button>
+    </nav>
+</section>

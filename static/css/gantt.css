@@ -1,0 +1,98 @@
+.gantt-toolbar {
+    justify-content: flex-start;
+    align-items: end;
+}
+
+.gantt-course-picker {
+    min-width: min(15rem, 100%);
+}
+
+.gantt-timeline {
+    height: clamp(24rem, 56vh, 43rem);
+    border-top: 1px solid var(--border);
+    border-radius: 0 0 0.85rem 0.85rem;
+    overflow: hidden;
+}
+
+#gantt-timeline {
+    --dhx-gantt-font-family: inherit;
+    --dhx-gantt-task-background: #31714f;
+    --dhx-gantt-task-border: 1px solid #25553b;
+    --dhx-gantt-project-background: #adc3b1;
+    --dhx-gantt-project-border: #9bb29f;
+    --dhx-gantt-task-row-border: #e0e6dd;
+}
+
+#gantt-timeline .gantt_project {
+    color: #223b2d;
+}
+
+#gantt-timeline .gantt_task_line.gantt-temporary {
+    background: #99692f;
+    border-color: #805622;
+}
+
+#gantt-timeline .gantt_task_line.gantt-warning {
+    background: #a33228;
+    border-color: #86271f;
+}
+
+#gantt-timeline .gantt_rightside_text {
+    color: #35443a;
+    font-weight: 600;
+}
+
+#gantt-timeline .gantt_marker.gantt-launch {
+    background: #a33228;
+    width: 2px;
+}
+
+#gantt-timeline .gantt-launch .gantt_marker_content {
+    color: white;
+    background: #a33228;
+    padding: 0 0.35rem;
+}
+
+#gantt-timeline .gantt-grid-action {
+    color: var(--accent-hover);
+    background: transparent;
+    border: 0;
+    padding: 0.3rem 0.4rem;
+    line-height: 1;
+    text-decoration: underline;
+    vertical-align: middle;
+}
+
+#gantt-timeline .gantt-drop-zone .gantt_task_bg {
+    outline: 2px dashed var(--accent);
+    outline-offset: -3px;
+}
+
+.gantt-unscheduled-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0 1.15rem 1.15rem;
+    list-style: none;
+}
+
+.gantt-unscheduled-list .text-button {
+    border: 1px solid var(--border);
+}
+
+.gantt-unscheduled-list [draggable="true"] {
+    cursor: grab;
+}
+
+.gantt-batch-choices {
+    display: grid;
+    gap: 0.25rem;
+    max-height: 11rem;
+    overflow-y: auto;
+}
+
+#gantt-batch-fields {
+    display: grid;
+    gap: 0.75rem;
+}

@@ -1,0 +1,79 @@
+.attachments {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.attachments.directory-card {
+    padding: 1rem 1.15rem;
+}
+
+.attachment-heading,
+.attachment-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.attachment-heading {
+    justify-content: space-between;
+}
+
+.attachment-heading h3 {
+    margin: 0;
+}
+
+.attachment-upload {
+    display: inline-grid;
+    place-items: center;
+    min-height: 2.5rem;
+    position: relative;
+    padding: 0 0.5rem;
+    border-radius: 0.35rem;
+    font-weight: 600;
+    color: var(--accent-hover);
+    cursor: pointer;
+}
+
+.attachment-upload:focus-within {
+    outline: 2px solid var(--focus);
+}
+
+.attachment-upload input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.attachment-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.attachment-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+}
+
+.attachment-record {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.attachment-record small {
+    display: block;
+    color: var(--muted);
+}
+
+.attachments [data-attachment-status] {
+    margin: 0;
+    color: var(--muted);
+}

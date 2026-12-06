@@ -1,0 +1,137 @@
+{% set is_admin = user.role == 'admin' %}
+<div id="member-directory" class="directory" data-member-id="{{ user.id }}" hidden>
+    {% if is_admin %}
+        <section class="directory-card" data-list="members" aria-labelledby="member-list-title">
+            <header class="directory-heading">
+                <h2 id="member-list-title">成员</h2>
+                <button id="create-member" class="primary-button" type="button" disabled>新增成员</button>
+            </header>
+            <p class="directory-status" role="status" hidden></p>
+            <div class="directory-table-wrap">
+                <table class="directory-table" aria-labelledby="member-list-title" hidden>
+                    <thead>
+                        <tr>
+                            <th scope="col">姓名</th>
+                            <th scope="col">用户名</th>
+                            <th scope="col">组</th>
+                            <th scope="col">角色</th>
+                            <th scope="col">工种</th>
+                            <th scope="col">账号状态</th>
+                            <th scope="col">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <footer class="directory-pagination" aria-label="成员列表分页" hidden>
+                <span data-page-summary></span>
+                <button class="text-button" type="button" data-prev>上一页</button>
+                <button class="text-button" type="button" data-next>下一页</button>
+            </footer>
+        </section>
+    {% endif %}
+    <section class="directory-card" data-list="resources" aria-labelledby="resource-list-title">
+        <header class="directory-heading">
+            <h2 id="resource-list-title">人员与录制棚</h2>
+        </header>
+        <p class="directory-status" role="status" hidden></p>
+        <div class="directory-table-wrap">
+            <table class="directory-table" aria-labelledby="resource-list-title" hidden>
+                <thead>
+                    <tr>
+                        <th scope="col">名称</th>
+                        <th scope="col">类别</th>
+                        <th scope="col">工种</th>
+                        <th scope="col">日可用工时</th>
+                        <th scope="col">资源状态</th>
+                        {% if is_admin %}<th scope="col">操作</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <footer class="directory-pagination" aria-label="资源列表分页" hidden>
+            <span data-page-summary></span>
+            <button class="text-button" type="button" data-prev>上一页</button>
+            <button class="text-button" type="button" data-next>下一页</button>
+        </footer>
+    </section>
+</div>
+{% if is_admin %}
+    <dialog id="member-dialog" class="edit-dialog" aria-labelledby="member-dialog-title">
+        <form>
+            <h2 id="member-dialog-title">新增成员</h2>
+            <div class="edit-fields">
+                <div class="field">
+                    <label for="member-username">用户名</label>
+                    <input id="member-username" name="username" autocomplete="off" required autofocus>
+                </div>
+                <div class="field">
+                    <label for="member-name">姓名</label>
+                    <input id="member-name" name="display_name" autocomplete="off" required>
+                </div>
+                <div class="field">
+                    <label for="member-group">组</label>
+                    <select id="member-group" name="group_name" required>
+                        <option value="">选择组</option>
+                        {% for group in ['语文', '数学', '英语', '设计', '制作'] %}
+                            <option>{{ group }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="member-role">角色</label>
+                    <select id="member-role" name="role">
+                        <option value="member">成员</option>
+                        <option value="admin">管理员</option>
+                    </select>
+                </div>
+            </div>
+            <fieldset>
+                <legend>工种</legend>
+                <div id="member-skills" class="skill-options"></div>
+            </fieldset>
+            <div class="field" id="initial-password-field">
+                <label for="initial-password">初始密码</label>
+                <input id="initial-password" name="password" type="password" autocomplete="new-password" required>
+            </div>
+            <label class="check-field"><input type="checkbox" name="active" checked> 启用账号</label>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="reset-password-dialog" class="edit-dialog" aria-labelledby="reset-password-title">
+        <form>
+            <h2 id="reset-password-title">重置密码</h2>
+            <p data-target-name></p>
+            <div class="field">
+                <label for="reset-password">新密码</label>
+                <input id="reset-password" name="password" type="password" autocomplete="new-password" required autofocus>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">重置密码</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="resource-dialog" class="edit-dialog" aria-labelledby="resource-dialog-title">
+        <form>
+            <h2 id="resource-dialog-title">编辑资源</h2>
+            <p data-target-name></p>
+            <div class="field">
+                <label for="resource-hours">日可用工时</label>
+                <input id="resource-hours" name="daily_hours" type="number" min="0" max="24" step="any" required autofocus>
+            </div>
+            <label class="check-field"><input type="checkbox" name="active"> 启用资源</label>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+{% endif %}

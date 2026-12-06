@@ -1,0 +1,33 @@
+<div id="settings-directory" class="directory" hidden>
+    <p id="settings-status" class="directory-status" role="status" hidden></p>
+    <button id="settings-retry" class="text-button" type="button" hidden>重试</button>
+    <form id="settings-form" class="directory" hidden>
+        <section class="directory-card settings-card" aria-labelledby="settings-work-title">
+            <h2 id="settings-work-title">工作窗口与默认日容量</h2>
+            {% set field_prefix = 'settings' %}
+            {% include 'work_settings_fields.html' %}
+        </section>
+        <section class="directory-card settings-card" aria-labelledby="settings-upload-title">
+            <h2 id="settings-upload-title">上传限制</h2>
+            <div class="field settings-upload-limit">
+                <label for="settings-max-upload-gb">单文件上限（GB）</label>
+                <input id="settings-max-upload-gb" name="max_upload_gb" type="number" min="0.0000000009313225746154785" max="5" step="any" aria-describedby="settings-upload-help" required>
+            </div>
+            <p id="settings-upload-help" class="settings-help">最高 5 GB。保存后应用于新建的上传会话。</p>
+        </section>
+        <div class="settings-actions">
+            <p class="form-error" role="alert" hidden></p>
+            <button class="primary-button" type="submit" disabled>保存设置</button>
+        </div>
+    </form>
+    <section id="settings-cos" class="directory-card settings-card" aria-labelledby="settings-cos-title" hidden>
+        <h2 id="settings-cos-title">COS 参数检查</h2>
+        <p id="settings-cos-status" role="status"></p>
+        <dl class="settings-cos-parameters">
+            {% for key, label in [('COS_REGION', '地域'), ('COS_BUCKET', '存储桶'), ('COS_SECRET_ID', 'Secret ID'), ('COS_SECRET_KEY', 'Secret Key')] %}
+                <div><dt>{{ label }}</dt><dd data-cos-parameter="{{ key }}"></dd></div>
+            {% endfor %}
+        </dl>
+        <p class="settings-help">检查服务器上的参数及格式。桶连通性和浏览器 CORS 通过实际上传验收。</p>
+    </section>
+</div>

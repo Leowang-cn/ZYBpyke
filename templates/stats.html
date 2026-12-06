@@ -1,0 +1,69 @@
+<div id="stats-directory" class="directory" hidden>
+    <section class="directory-card" aria-label="统计范围">
+        <div class="directory-heading stats-filters">
+            <div class="field">
+                <label for="stats-subject">学科</label>
+                <select id="stats-subject" disabled><option value="">正在加载…</option></select>
+            </div>
+            <div class="field">
+                <label for="stats-course">课程</label>
+                <select id="stats-course" disabled><option value="">全部课程</option></select>
+            </div>
+            <div class="field">
+                <label for="stats-segment">段</label>
+                <select id="stats-segment" disabled><option value="">全部段</option></select>
+            </div>
+        </div>
+        <p id="stats-filter-status" class="directory-status" role="status" hidden></p>
+    </section>
+
+    <p id="stats-status" class="directory-status" role="status" hidden></p>
+    <section id="stats-result" class="directory-card" aria-labelledby="stats-title" hidden>
+        <header class="directory-heading">
+            <h2 id="stats-title"></h2>
+        </header>
+        <div class="stats-content">
+            <dl class="stats-metrics">
+                <div><dt>任务总数</dt><dd id="stats-total"></dd></div>
+                <div><dt>完成率</dt><dd id="stats-completion-rate"></dd></div>
+                <div id="stats-overdue-metric">
+                    <dt><abbr title="已排期、未完成且计划结束时间已过的任务">逾期任务</abbr></dt>
+                    <dd id="stats-overdue-count"></dd>
+                </div>
+            </dl>
+            <section aria-labelledby="stats-distribution-title">
+                <h3 id="stats-distribution-title">任务状态分布</h3>
+                <div class="stats-bar" aria-hidden="true">
+                    {% for state in ['pending', 'in_progress', 'blocked', 'done'] %}
+                        <span data-stats-bar="{{ state }}"></span>
+                    {% endfor %}
+                </div>
+                <dl class="stats-breakdown">
+                    {% for state, name in [('pending', '未开始'), ('in_progress', '进行中'), ('blocked', '阻塞'), ('done', '已完成')] %}
+                        <div data-stats-state="{{ state }}">
+                            <dt>{{ name }}</dt>
+                            <dd id="stats-count-{{ state }}"></dd>
+                        </div>
+                    {% endfor %}
+                </dl>
+                <p id="stats-empty" hidden>当前范围暂无任务。</p>
+            </section>
+            <section id="stats-schedule" aria-labelledby="stats-schedule-title" hidden>
+                <h3 id="stats-schedule-title">课程上架进度</h3>
+                <dl class="stats-schedule-fields">
+                    <div><dt>目标上架日</dt><dd id="stats-launch-date"></dd></div>
+                    <div>
+                        <dt>计划完成时间</dt>
+                        <dd id="stats-planned-date"></dd>
+                        <dd id="stats-planned-warning" class="stats-warning" hidden></dd>
+                    </div>
+                    <div>
+                        <dt>实际完成时间</dt>
+                        <dd id="stats-actual-date"></dd>
+                        <dd id="stats-actual-warning" class="stats-warning" hidden></dd>
+                    </div>
+                </dl>
+            </section>
+        </div>
+    </section>
+</div>

@@ -1,0 +1,56 @@
+{% macro rich_editor(id) %}
+<div class="field">
+    <span id="{{ id }}-label">交付物内容</span>
+    <div class="rich-text-toolbar" role="group" aria-label="文字格式">
+        <button class="text-button" type="button" data-format="bold">加粗</button>
+        <button class="text-button" type="button" data-format="italic">斜体</button>
+        <button class="text-button" type="button" data-format="insertUnorderedList">列表</button>
+        <button class="text-button" type="button" data-format="createLink">添加链接</button>
+    </div>
+    <div id="{{ id }}" class="rich-text-editor" contenteditable="true" role="textbox"
+         aria-labelledby="{{ id }}-label" aria-multiline="true"></div>
+</div>
+{% endmacro %}
+
+<dialog id="deliverable-dialog" class="edit-dialog" aria-labelledby="deliverable-title">
+    <form>
+        <h2 id="deliverable-title">编辑交付物</h2>
+        <p data-deliverable-target></p>
+        {{ rich_editor("deliverable-editor") }}
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button class="text-button" type="button" data-cancel>取消</button>
+            <button class="primary-button" type="submit">保存交付物</button>
+        </div>
+    </form>
+</dialog>
+
+<dialog id="batch-deliverable-dialog" class="edit-dialog" aria-labelledby="batch-deliverable-title">
+    <form>
+        <h2 id="batch-deliverable-title">批量设置交付物</h2>
+        <div class="edit-fields">
+            <div class="field">
+                <label for="batch-deliverable-step">环节</label>
+                <select id="batch-deliverable-step" name="step" disabled></select>
+            </div>
+            <div class="field">
+                <label for="batch-deliverable-mode">写入方式</label>
+                <select id="batch-deliverable-mode" name="mode">
+                    <option value="append">追加到原交付物</option>
+                    <option value="overwrite">覆盖原交付物</option>
+                </select>
+            </div>
+        </div>
+        <fieldset>
+            <legend>选择段</legend>
+            <p data-choices-status role="status"></p>
+            <div class="deliverable-choices" data-task-choices></div>
+        </fieldset>
+        {{ rich_editor("batch-deliverable-editor") }}
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button class="text-button" type="button" data-cancel>取消</button>
+            <button class="primary-button" type="submit" disabled>保存批量交付物</button>
+        </div>
+    </form>
+</dialog>

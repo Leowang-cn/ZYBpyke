@@ -1,0 +1,67 @@
+{% set gantt_admin = user.role == 'admin' %}
+<div id="gantt-directory" class="directory" data-can-schedule="{{ 'true' if gantt_admin else 'false' }}" hidden>
+    <section class="directory-card" aria-label="课程排期">
+        <header class="directory-heading gantt-toolbar">
+            <div class="field gantt-course-picker">
+                <label for="gantt-course">课程</label>
+                <select id="gantt-course" disabled><option value="">选择课程</option></select>
+            </div>
+            <div class="field">
+                <label for="gantt-scale">时间刻度</label>
+                <select id="gantt-scale">
+                    <option value="day">天</option>
+                    <option value="hour">小时</option>
+                </select>
+            </div>
+            {% if gantt_admin %}
+                <button id="gantt-batch" class="primary-button" type="button" disabled>同环节批量排期</button>
+            {% endif %}
+        </header>
+        <p id="gantt-status" class="directory-status" role="status"></p>
+        <div id="gantt-timeline" class="gantt-timeline" aria-label="课程甘特图" hidden></div>
+    </section>
+    <section id="gantt-unscheduled" class="directory-card" aria-labelledby="gantt-unscheduled-title" hidden>
+        <header class="directory-heading">
+            <h2 id="gantt-unscheduled-title">未排期任务</h2>
+        </header>
+        <ul id="gantt-unscheduled-list" class="gantt-unscheduled-list"></ul>
+    </section>
+</div>
+{% if gantt_admin %}
+    <dialog id="gantt-schedule-dialog" class="edit-dialog" aria-labelledby="gantt-schedule-title">
+        <form>
+            <h2 id="gantt-schedule-title">设置排期</h2>
+            <p id="gantt-schedule-target"></p>
+            <div id="gantt-batch-fields" hidden>
+                <div class="field">
+                    <label for="gantt-batch-step">环节</label>
+                    <select id="gantt-batch-step"></select>
+                </div>
+                <fieldset>
+                    <legend>按排期顺序选择段</legend>
+                    <p id="gantt-batch-status" role="status" hidden></p>
+                    <div id="gantt-batch-choices" class="gantt-batch-choices"></div>
+                </fieldset>
+            </div>
+            <div id="gantt-start-fields" class="edit-fields">
+                <div class="field">
+                    <label for="gantt-start-date">开始日期</label>
+                    <input id="gantt-start-date" name="date" type="date" required>
+                </div>
+                <div class="field">
+                    <label for="gantt-start-time">开始时间</label>
+                    <input id="gantt-start-time" name="time" type="time" step="3600" required>
+                </div>
+            </div>
+            <div id="gantt-duration-field" class="field" hidden>
+                <label for="gantt-duration">理论用时（小时）</label>
+                <input id="gantt-duration" name="duration_hours" type="number" min="0" step="1" required disabled>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存排期</button>
+            </div>
+        </form>
+    </dialog>
+{% endif %}

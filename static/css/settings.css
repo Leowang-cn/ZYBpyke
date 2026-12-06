@@ -1,0 +1,52 @@
+.settings-card {
+    display: grid;
+    gap: 0.85rem;
+    padding: 1.15rem;
+}
+
+.settings-card h2,
+.settings-card p,
+.settings-cos-parameters,
+.settings-cos-parameters dd {
+    margin: 0;
+}
+
+.settings-card h2 {
+    font-size: 1.15rem;
+}
+
+.settings-card .edit-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.settings-help,
+.settings-cos-parameters dt {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.settings-cos-parameters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+#settings-cos-status[data-incomplete] {
+    color: #a33228;
+}
+
+.settings-upload-limit {
+    max-width: 17rem;
+}
+
+.settings-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+}
+
+#settings-retry {
+    justify-self: start;
+}

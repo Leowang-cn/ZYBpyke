@@ -1,0 +1,14 @@
+<div class="edit-fields">
+    {% for name, label in [
+        ('work_start', '上班时间'), ('work_end', '下班时间'),
+        ('lunch_start', '午休开始'), ('lunch_end', '午休结束'),
+        ('weekday_hours', '工作日容量（小时）'), ('weekend_hours', '周末容量（小时）')
+    ] %}
+        <div class="field">
+            <label for="{{ field_prefix }}-{{ name | replace('_', '-') }}">{{ label }}</label>
+            <input id="{{ field_prefix }}-{{ name | replace('_', '-') }}" name="{{ name }}"
+                {% if name.endswith('_hours') %}type="number" min="0" max="24" step="any"{% else %}type="time"{% endif %}
+                {% if loop.first and field_prefix == 'calendar' %}autofocus{% endif %} required>
+        </div>
+    {% endfor %}
+</div>

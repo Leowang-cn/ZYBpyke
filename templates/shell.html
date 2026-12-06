@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <title>{{ project_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/courses.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/dhtmlx-gantt/dhtmlxgantt.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/gantt.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/calendar.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/board.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/attachments.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/upload.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/stats.css') }}">
+    {% if user.role == 'admin' %}
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
+    {% endif %}
+    <script defer src="{{ url_for('static', filename='vendor/dhtmlx-gantt/dhtmlxgantt.js') }}"></script>
+    <script type="module" src="{{ url_for('static', filename='js/router.js') }}"></script>
+</head>
+<body>
+    {% set navigation = [
+        ('生产', [('/courses', '课程管理'), ('/gantt', '甘特图'), ('/calendar', '资源日历'),
+          ('/board', '任务看板'), ('/stats', '统计')]),
+        ('配置', [('/workflows', '工作流'), ('/segment-types', '学科与段类型'),
+          ('/members', '成员与资源' if user.role == 'admin' else '资源')]
+          + ([('/settings', '系统设置')] if user.role == 'admin' else []))
+    ] %}
+    <div class="app-shell">
+        <aside class="sidebar">
+            <a class="brand" href="#/courses"><span class="brand-mark" aria-hidden="true"></span>{{ project_name }}</a>
+            <nav class="navigation" aria-label="系统模块">
+                {% for group, routes in navigation %}
+                    <section class="navigation-group" aria-labelledby="nav-group-{{ loop.index }}">
+                        <h2 id="nav-group-{{ loop.index }}">{{ group }}</h2>
+                        {% for path, title in routes %}
+                            <a href="#{{ path }}" data-route="{{ path }}"{% if path == '/courses' %} aria-current="page"{% endif %}>{{ title }}</a>
+                        {% endfor %}
+                    </section>
+                {% endfor %}
+            </nav>
+            <div class="account">
+                <div class="account-identity">
+                    <span class="account-name">{{ user.display_name or user.username }}</span>
+                    <span class="account-role">{{ '管理员' if user.role == 'admin' else '成员' }}</span>
+                </div>
+                <div class="account-actions">
+                    <button class="text-button" type="button" id="change-password">修改密码</button>
+                    <button class="text-button" type="button" id="logout">退出</button>
+                </div>
+            </div>
+        </aside>
+        <main class="main-content">
+            <header class="page-header">
+                <h1 id="page-title" tabindex="-1">课程管理</h1>
+            </header>
+            <section id="module-placeholder" class="module-panel" aria-labelledby="page-title">
+                <span class="empty-mark" aria-hidden="true"></span>
+                <p id="page-status">此模块将在后续阶段开放。</p>
+                <a id="back-to-courses" href="#/courses" hidden>返回课程管理</a>
+            </section>
+            {% include 'members.html' %}
+            {% include 'workflows.html' %}
+            {% include 'segment_types.html' %}
+            {% include 'courses.html' %}
+            {% include 'gantt.html' %}
+            {% include 'calendar.html' %}
+            {% include 'board.html' %}
+            {% include 'stats.html' %}
+            {% if user.role == 'admin' %}
+                {% include 'settings.html' %}
+            {% endif %}
+        </main>
+    </div>
+    <dialog id="change-password-dialog" class="edit-dialog" aria-labelledby="change-password-title">
+        <form>
+            <h2 id="change-password-title">修改密码</h2>
+            <div class="field">
+                <label for="current-password">当前密码</label>
+                <input id="current-password" name="current_password" type="password" autocomplete="current-password" required autofocus>
+            </div>
+            <div class="field">
+                <label for="new-password">新密码</label>
+                <input id="new-password" name="new_password" type="password" autocomplete="new-password" required>
+            </div>
+            <div class="field">
+                <label for="confirm-password">确认新密码</label>
+                <input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" required>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">修改密码</button>
+            </div>
+        </form>
+    </dialog>
+    {% include "upload.html" %}
+    <p id="toast" class="toast" role="alert" hidden></p>
+</body>
+</html>

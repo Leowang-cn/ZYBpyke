@@ -1,0 +1,84 @@
+{% set calendar_admin = user.role == 'admin' %}
+<div id="calendar-directory" class="directory" hidden>
+    <section class="directory-card" aria-label="按日期查看资源负载">
+        <form id="calendar-filters" class="directory-heading calendar-filters">
+            <div class="field">
+                <label for="calendar-kind">资源类型</label>
+                <select id="calendar-kind" name="kind">
+                    <option value="person">人员</option>
+                    <option value="equipment">录制棚</option>
+                </select>
+            </div>
+            <div class="field calendar-resource-field">
+                <label for="calendar-resource">资源</label>
+                <select id="calendar-resource" name="resource" disabled></select>
+            </div>
+            <div class="field">
+                <label for="calendar-from">开始日期</label>
+                <input id="calendar-from" name="from" type="date" required>
+            </div>
+            <div class="field">
+                <label for="calendar-to">结束日期</label>
+                <input id="calendar-to" name="to" type="date" required>
+            </div>
+            <button class="primary-button" type="submit">查询</button>
+            {% if calendar_admin %}
+                <button id="calendar-edit-settings" class="text-button" type="button">工作窗口与默认容量</button>
+            {% endif %}
+        </form>
+        <p id="calendar-status" class="directory-status" role="status" hidden></p>
+        <details id="calendar-pending" class="calendar-pending" hidden>
+            <summary>待重排任务 <span id="calendar-pending-count"></span></summary>
+            <ul id="calendar-pending-tasks" class="calendar-task-list"></ul>
+        </details>
+        <div id="calendar-results" class="directory-table-wrap calendar-results" hidden>
+            <table class="directory-table calendar-table" aria-label="每日资源负载">
+                <thead>
+                    <tr>
+                        <th scope="col">日期</th>
+                        <th scope="col">全局工作时段</th>
+                        <th scope="col">资源工时</th>
+                        <th scope="col">占用 / 有效容量</th>
+                        <th scope="col">任务与告警</th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% if calendar_admin %}
+    <dialog id="calendar-day-dialog" class="edit-dialog" aria-labelledby="calendar-day-title">
+        <form>
+            <h2 id="calendar-day-title"></h2>
+            <p data-target></p>
+            <div class="field">
+                <label for="calendar-day-hours">可用工时（小时）</label>
+                <input id="calendar-day-hours" name="hours" type="number" min="0" max="24" step="any" aria-describedby="calendar-day-help" required autofocus>
+                <p id="calendar-day-help" class="calendar-row-detail"></p>
+            </div>
+            <div class="field">
+                <label for="calendar-day-note">备注</label>
+                <input id="calendar-day-note" name="note">
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions calendar-day-actions">
+                <button class="text-button calendar-reset" type="button" data-reset>恢复默认</button>
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="calendar-settings-dialog" class="edit-dialog" aria-labelledby="calendar-settings-title">
+        <form>
+            <h2 id="calendar-settings-title">工作窗口与默认容量</h2>
+            {% set field_prefix = 'calendar' %}
+            {% include 'work_settings_fields.html' %}
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+{% endif %}

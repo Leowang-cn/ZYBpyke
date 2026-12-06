@@ -1,0 +1,110 @@
+{% set can_edit = user.role == 'admin' %}
+<div id="segment-types-directory" class="directory" hidden>
+    <section class="directory-card" aria-labelledby="subject-list-title">
+        <header class="directory-heading">
+            <h2 id="subject-list-title">学科</h2>
+            {% if can_edit %}
+                <button id="create-subject" class="primary-button" type="button">新增学科</button>
+            {% endif %}
+        </header>
+        <p class="directory-status" role="status" hidden></p>
+        <div class="directory-table-wrap">
+            <table id="subject-list" class="directory-table" aria-labelledby="subject-list-title" hidden>
+                <thead>
+                    <tr><th scope="col">名称</th><th scope="col">排序</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <footer class="directory-pagination" aria-label="学科列表分页" hidden>
+            <span data-page-summary></span>
+            <button type="button" class="text-button" data-prev>上一页</button>
+            <button type="button" class="text-button" data-next>下一页</button>
+        </footer>
+    </section>
+    <section class="directory-card" aria-labelledby="segment-type-list-title">
+        <header class="directory-heading">
+            <h2 id="segment-type-list-title">段类型</h2>
+            <div class="workflow-actions">
+                <div class="field">
+                    <label for="segment-type-filter">筛选学科</label>
+                    <select id="segment-type-filter">
+                        <option value="">全部学科</option>
+                    </select>
+                </div>
+                {% if can_edit %}
+                    <button id="create-segment-type" class="primary-button" type="button">新增段类型</button>
+                {% endif %}
+            </div>
+        </header>
+        <p class="directory-status" role="status" hidden></p>
+        <div class="directory-table-wrap">
+            <table id="segment-type-list" class="directory-table" aria-labelledby="segment-type-list-title" hidden>
+                <thead>
+                    <tr>
+                        <th scope="col">名称</th>
+                        <th scope="col">学科</th>
+                        <th scope="col">绑定工作流</th>
+                        <th scope="col">排序</th>
+                        {% if can_edit %}<th scope="col">操作</th>{% endif %}
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <footer class="directory-pagination" aria-label="段类型列表分页" hidden>
+            <span data-page-summary></span>
+            <button type="button" class="text-button" data-prev>上一页</button>
+            <button type="button" class="text-button" data-next>下一页</button>
+        </footer>
+    </section>
+</div>
+{% if can_edit %}
+    <dialog id="subject-dialog" class="edit-dialog" aria-labelledby="subject-dialog-title">
+        <form>
+            <h2 id="subject-dialog-title">新增学科</h2>
+            <div class="field">
+                <label for="subject-name">学科名称</label>
+                <input id="subject-name" name="name" required autofocus>
+            </div>
+            <div class="field">
+                <label for="subject-sort">排序</label>
+                <input id="subject-sort" name="sort" type="number" min="0" max="9007199254740991" step="1" value="0" required>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="segment-type-dialog" class="edit-dialog" aria-labelledby="segment-type-dialog-title">
+        <form>
+            <h2 id="segment-type-dialog-title">新增段类型</h2>
+            <div class="field">
+                <label for="segment-type-name">段类型名称</label>
+                <input id="segment-type-name" name="name" required autofocus>
+            </div>
+            <div class="edit-fields">
+                <div class="field">
+                    <label for="segment-type-subject">学科</label>
+                    <select id="segment-type-subject" name="subject_id" required></select>
+                </div>
+                <div class="field">
+                    <label for="segment-type-workflow">绑定工作流</label>
+                    <select id="segment-type-workflow" name="workflow_id" required></select>
+                </div>
+            </div>
+            <p>保存后，段类型的学科和绑定工作流将固定。</p>
+            <div class="field">
+                <label for="segment-type-sort">排序</label>
+                <input id="segment-type-sort" name="sort" type="number" min="0" max="9007199254740991" step="1" value="0" required>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+{% endif %}

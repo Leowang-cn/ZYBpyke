@@ -1,0 +1,150 @@
+"""Segment records and workflow task expansion."""
+
+import json
+import time
+
+from werkzeug.exceptions import BadRequest, Conflict, NotFound
+
+import db
+from services.workflow_lock import lock_workflow
+
+
+MAX_SORT = 2**63 - 1
+SEGMENT_FIELDS = """
+    SELECT s.id, s.course_id, s.segment_type_id, s.title, s.sort, s.notes,
+           s.created_at, st.name AS segment_type_name
+    FROM segment AS s
+    JOIN segment_type AS st ON st.id = s.segment_type_id
+"""
+
+
+def segment_page(course_id, offset, limit):
+    sql = SEGMENT_FIELDS
+    parameters = []
+    if course_id is not None:
+        sql += " WHERE s.course_id = ?"
+        parameters.append(course_id)
+    sql += " ORDER BY s.course_id, s.sort, s.id LIMIT ? OFFSET ?"
+    return [dict(row) for row in db.get_db().execute(sql, (*parameters, limit, offset))]
+
+
+def _get_segment(conn, segment_id):
+    row = conn.execute(SEGMENT_FIELDS + " WHERE s.id = ?", (segment_id,)).fetchone()
+    if row is None:
+        raise NotFound("段不存在")
+    return dict(row)
+
+
+def create_segment(*, course_id, segment_type_id, title, sort, notes, actor_id):
+    return _create_segments(
+        course_id, segment_type_id, [title], sort, notes, actor_id,
+    )[0]
+
+
+def create_segment_batch(*, course_id, segment_type_id, title, count, notes, actor_id):
+    titles = [title] if count == 1 else [f"{title} {number}" for number in range(1, count + 1)]
+    return _create_segments(course_id, segment_type_id, titles, None, notes, actor_id)
+
+
+def _create_segments(course_id, segment_type_id, titles, sort, notes, actor_id):
+    now = int(time.time())
+    with db.tx() as conn:
+        course = conn.execute(
+            "SELECT subject_id FROM course WHERE id = ?", (course_id,)
+        ).fetchone()
+        if course is None:
+            raise NotFound("课程不存在")
+
+        segment_type = conn.execute(
+            "SELECT subject_id, workflow_id FROM segment_type WHERE id = ?",
+            (segment_type_id,),
+        ).fetchone()
+        if segment_type is None:
+            raise NotFound("段类型不存在")
+        if course["subject_id"] != segment_type["subject_id"]:
+            raise BadRequest("段类型必须与课程属于同一学科")
+
+        workflow_id = segment_type["workflow_id"]
+        steps = conn.execute(
+            """
+            SELECT s.id, s.sort, s.name, s.duration_hours,
+                   EXISTS (
+                       SELECT 1 FROM workflow_step_skill
+                       WHERE step_id = s.id AND role = 'primary'
+                   ) AS has_primary
+            FROM workflow_step AS s
+            WHERE s.workflow_id = ?
+            ORDER BY s.sort, s.id
+            """,
+            (workflow_id,),
+        ).fetchall()
+        if not steps:
+            raise Conflict("工作流至少需要一个环节才能建段")
+        if any(not step["has_primary"] for step in steps):
+            raise Conflict("工作流的每个环节都需要一个负责工种")
+
+        if sort is None:
+            sort = conn.execute(
+                "SELECT COALESCE(MAX(sort), -1) FROM segment WHERE course_id = ?",
+                (course_id,),
+            ).fetchone()[0] + 1
+        if sort + len(titles) - 1 > MAX_SORT:
+            raise Conflict("段顺序已达上限，请指定顺序")
+
+        created = []
+        for position, title in enumerate(titles, start=sort):
+            segment_id = conn.execute(
+                """
+                INSERT INTO segment (course_id, segment_type_id, title, sort, notes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (course_id, segment_type_id, title, position, notes, now),
+            ).lastrowid
+            conn.executemany(
+                """
+                INSERT INTO task (course_id, segment_id, step_id, name, duration_hours,
+                                  sort, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (course_id, segment_id, step["id"], step["name"], step["duration_hours"],
+                     step["sort"], now, now)
+                    for step in steps
+                ],
+            )
+            created.append(_get_segment(conn, segment_id))
+        lock_workflow(conn, workflow_id, created[0]["id"], actor_id, now)
+        return created
+
+
+def update_segment(segment_id, fields):
+    with db.tx() as conn:
+        segment = _get_segment(conn, segment_id)
+        segment.update(fields)
+        conn.execute(
+            "UPDATE segment SET title = :title, sort = :sort, notes = :notes WHERE id = :id",
+            segment,
+        )
+        return segment
+
+
+def delete_segment(segment_id, actor_id):
+    with db.tx() as conn:
+        segment = _get_segment(conn, segment_id)
+        conn.execute(
+            """
+            DELETE FROM attachment
+            WHERE owner_type = 'task' AND owner_id IN (
+                SELECT id FROM task WHERE segment_id = ?
+            )
+            """,
+            (segment_id,),
+        )
+        conn.execute("DELETE FROM segment WHERE id = ?", (segment_id,))
+        conn.execute(
+            """
+            INSERT INTO audit_log (entity, entity_id, action, detail, actor_id, created_at)
+            VALUES ('segment', ?, 'delete', ?, ?, ?)
+            """,
+            (segment_id, json.dumps(segment, ensure_ascii=False), actor_id, int(time.time())),
+        )

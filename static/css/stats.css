@@ -1,0 +1,117 @@
+.stats-filters {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+}
+
+.stats-filters .field {
+    flex: 1 1 12rem;
+    max-width: 21rem;
+    min-width: 0;
+}
+
+.stats-content {
+    display: grid;
+    gap: 1.35rem;
+    padding: 0 1.15rem 1.15rem;
+}
+
+.stats-content h3 {
+    margin: 0 0 0.65rem;
+    font-size: 1rem;
+}
+
+.stats-metrics,
+.stats-breakdown,
+.stats-schedule-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: 0.65rem;
+    margin: 0;
+}
+
+.stats-metrics > div,
+.stats-schedule-fields > div {
+    padding: 0.75rem 0.9rem;
+    background: #f5f8f2;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+}
+
+.stats-metrics dt,
+.stats-schedule-fields dt,
+.stats-breakdown dt {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.stats-metrics dd,
+.stats-schedule-fields dd,
+.stats-breakdown dd {
+    margin: 0.2rem 0 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.stats-metrics dd {
+    font-size: 1.65rem;
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+.stats-metrics .has-overdue dd,
+.stats-warning {
+    color: #a3332a;
+    font-weight: 600;
+}
+
+.stats-bar {
+    display: flex;
+    height: 0.75rem;
+    overflow: hidden;
+    margin-bottom: 0.8rem;
+    background: #e9eee8;
+    border-radius: 999px;
+}
+
+#stats-result [data-stats-state="pending"],
+#stats-result [data-stats-bar="pending"] {
+    --stats-state-color: #7c8d82;
+}
+
+#stats-result [data-stats-state="in_progress"],
+#stats-result [data-stats-bar="in_progress"] {
+    --stats-state-color: #4577a4;
+}
+
+#stats-result [data-stats-state="blocked"],
+#stats-result [data-stats-bar="blocked"] {
+    --stats-state-color: #ac5e29;
+}
+
+#stats-result [data-stats-state="done"],
+#stats-result [data-stats-bar="done"] {
+    --stats-state-color: #3f7758;
+}
+
+.stats-bar span {
+    background: var(--stats-state-color);
+}
+
+.stats-breakdown > div {
+    padding-inline-start: 0.55rem;
+    border-inline-start: 0.24rem solid var(--stats-state-color);
+}
+
+.stats-breakdown dd {
+    font-weight: 650;
+}
+
+#stats-empty {
+    margin: 0.65rem 0 0;
+    color: var(--muted);
+}
+
+#stats-schedule {
+    padding-top: 1.05rem;
+    border-top: 1px solid var(--border);
+}

@@ -1,0 +1,38 @@
+<div id="board-directory" class="directory" hidden>
+    <div class="board-toolbar">
+        <div class="field board-course-field">
+            <label for="board-course">课程</label>
+            <select id="board-course" disabled>
+                <option value="">全部课程</option>
+            </select>
+        </div>
+    </div>
+    <p id="board-status" class="directory-status board-status" role="status" hidden></p>
+    <div id="board-columns" class="board-columns" hidden>
+        {% for key, label in [('pending', '未开始'), ('in_progress', '进行中'), ('blocked', '阻塞'), ('done', '已完成')] %}
+            <section class="board-column" data-status="{{ key }}" aria-labelledby="board-{{ key }}-title">
+                <h2 id="board-{{ key }}-title">{{ label }}</h2>
+                <p class="board-column-status" role="status" hidden></p>
+                <ul class="board-cards"></ul>
+                <nav class="board-pagination" aria-label="{{ label }}任务分页" hidden>
+                    <button class="text-button" type="button" data-previous>上一页</button>
+                    <button class="text-button" type="button" data-next>下一页</button>
+                </nav>
+            </section>
+        {% endfor %}
+    </div>
+</div>
+
+<dialog id="task-rollback-dialog" class="edit-dialog" aria-labelledby="task-rollback-title">
+    <form>
+        <h2 id="task-rollback-title"></h2>
+        <p id="task-rollback-target"></p>
+        <p id="task-rollback-description"></p>
+        <ul id="task-rollback-items" hidden></ul>
+        <p class="form-error" role="alert" hidden></p>
+        <div class="dialog-actions">
+            <button class="text-button" type="button" data-cancel autofocus>取消</button>
+            <button class="primary-button" type="submit" data-confirm>确认</button>
+        </div>
+    </form>
+</dialog>

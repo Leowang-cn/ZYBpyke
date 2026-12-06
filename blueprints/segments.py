@@ -1,0 +1,113 @@
+"""Read and manage the segments of a course."""
+
+from flask import Blueprint, jsonify, request
+from werkzeug.exceptions import BadRequest, NotFound
+
+from blueprints.auth import admin_required, current_member, login_required
+from services import segments as service
+
+
+segments = Blueprint("segments", __name__, url_prefix="/api")
+PAGE_SIZE = 50
+SQLITE_MAX_INTEGER = 2**63 - 1
+EDITABLE_FIELDS = {"title", "sort", "notes"}
+CREATE_FIELDS = EDITABLE_FIELDS | {"course_id", "segment_type_id"}
+
+
+def _valid_id(value):
+    return type(value) is int and 0 < value <= SQLITE_MAX_INTEGER
+
+
+def _query_integer(name, label, default=None, maximum=SQLITE_MAX_INTEGER):
+    raw = request.args.get(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError as error:
+        raise BadRequest(f"{label}须为正整数") from error
+    if not 0 < value <= maximum:
+        raise BadRequest(f"{label}超出范围")
+    return value
+
+
+def _fields(allowed):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data or data.keys() - allowed:
+        raise BadRequest("提交的段字段不正确")
+
+    if "title" in data:
+        title = data["title"]
+        if not isinstance(title, str) or not title.strip() or "\0" in title:
+            raise BadRequest("请填写有效的段名称")
+        data["title"] = title.strip()
+    if "notes" in data and not isinstance(data["notes"], str):
+        raise BadRequest("段备注须为文本")
+    try:
+        data.get("title", "").encode("utf-8")
+        data.get("notes", "").encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise BadRequest("段名称或备注包含无效字符") from error
+
+    if "sort" in data:
+        sort = data["sort"]
+        if type(sort) is not int or not 0 <= sort <= service.MAX_SORT:
+            raise BadRequest("段顺序须为非负整数")
+    return data
+
+
+def _create_fields(allowed):
+    data = _fields(allowed)
+    if not all(_valid_id(data.get(key)) for key in ("course_id", "segment_type_id")):
+        raise BadRequest("请选择有效的课程和段类型")
+    if "title" not in data:
+        raise BadRequest("请填写段名称")
+    data.setdefault("notes", "")
+    return data
+
+
+@segments.get("/segments")
+@login_required
+def list_segments():
+    course_id = _query_integer("course_id", "课程 ID")
+    page = _query_integer("page", "页码", default=1, maximum=SQLITE_MAX_INTEGER // PAGE_SIZE)
+    records = service.segment_page(course_id, (page - 1) * PAGE_SIZE, PAGE_SIZE + 1)
+    return jsonify(segments=records[:PAGE_SIZE], page=page, has_more=len(records) > PAGE_SIZE)
+
+
+@segments.post("/segments")
+@admin_required
+def create():
+    data = _create_fields(CREATE_FIELDS)
+    data.setdefault("sort", None)
+    segment = service.create_segment(**data, actor_id=current_member()["id"])
+    return jsonify(segment=segment), 201
+
+
+@segments.post("/segments/batch")
+@admin_required
+def create_batch():
+    data = _create_fields((CREATE_FIELDS - {"sort"}) | {"count"})
+    count = data.get("count")
+    if type(count) is not int or not 1 <= count <= 100:
+        raise BadRequest("批量建段数量须为 1 到 100 的整数")
+    records = service.create_segment_batch(**data, actor_id=current_member()["id"])
+    return jsonify(segments=records), 201
+
+
+@segments.patch("/segments/<int:segment_id>")
+@admin_required
+def update(segment_id):
+    if not _valid_id(segment_id):
+        raise NotFound("段不存在")
+    segment = service.update_segment(segment_id, _fields(EDITABLE_FIELDS))
+    return jsonify(segment=segment)
+
+
+@segments.delete("/segments/<int:segment_id>")
+@admin_required
+def delete(segment_id):
+    if not _valid_id(segment_id):
+        raise NotFound("段不存在")
+    service.delete_segment(segment_id, current_member()["id"])
+    return "", 204

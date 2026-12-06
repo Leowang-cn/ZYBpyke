@@ -1,0 +1,13 @@
+<button id="upload-open" type="button" class="primary-button upload-open" aria-controls="upload-drawer" aria-expanded="false">
+    上传队列 <span id="upload-count" hidden></span>
+</button>
+<aside id="upload-drawer" class="upload-drawer" aria-labelledby="upload-title" hidden>
+    <header class="upload-header">
+        <h2 id="upload-title">上传队列</h2>
+        <button id="upload-close" class="text-button" type="button">收起</button>
+    </header>
+    <p id="upload-status" role="status"></p>
+    <button id="upload-refresh" class="text-button" type="button" hidden>重新加载上传会话</button>
+    <ul id="upload-list" class="upload-list"></ul>
+    <input id="upload-reselect" type="file" hidden>
+</aside>
