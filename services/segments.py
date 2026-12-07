@@ -2,6 +2,8 @@
 
 import json
 import time
+from collections import defaultdict
+from itertools import batched
 
 from werkzeug.exceptions import BadRequest, Conflict, NotFound
 
@@ -10,13 +12,15 @@ from services.workflow_lock import lock_workflow
 
 
 MAX_SORT = 2**63 - 1
-MAX_BATCH_SEGMENTS = 100
+MAX_SEGMENTS_PER_COURSE = 100
+QUERY_BATCH_SIZE = 400
 SEGMENT_FIELDS = """
     SELECT s.id, s.course_id, s.segment_type_id, s.title, s.sort, s.notes,
            s.created_at, st.name AS segment_type_name
     FROM segment AS s
     JOIN segment_type AS st ON st.id = s.segment_type_id
 """
+UPDATE_SEGMENT = "UPDATE segment SET title = :title, sort = :sort, notes = :notes WHERE id = :id"
 
 
 def segment_page(course_id, offset, limit):
@@ -36,6 +40,66 @@ def _get_segment(conn, segment_id):
     return dict(row)
 
 
+def _selected_subject(conn, course_ids):
+    subjects = []
+    for batch in batched(course_ids, QUERY_BATCH_SIZE):
+        placeholders = ", ".join("?" for _ in batch)
+        subjects.extend(row["subject_id"] for row in conn.execute(
+            f"SELECT subject_id FROM course WHERE id IN ({placeholders})", batch,
+        ))
+    if len(subjects) != len(course_ids):
+        raise NotFound("课程不存在")
+    if len(set(subjects)) != 1:
+        raise BadRequest("请选择同一学科的课程")
+    return subjects[0]
+
+
+def _common_groups(conn, course_ids, match=None):
+    groups = defaultdict(list)
+    match_sql = ""
+    match_params = ()
+    if match is not None:
+        match_sql = " AND s.title = ? AND s.segment_type_id = ?"
+        match_params = (match["title"], match["segment_type_id"])
+    for batch in batched(course_ids, QUERY_BATCH_SIZE):
+        placeholders = ", ".join("?" for _ in batch)
+        rows = conn.execute(
+            SEGMENT_FIELDS + f" WHERE s.course_id IN ({placeholders})" + match_sql,
+            (*batch, *match_params),
+        )
+        for row in rows:
+            groups[row["title"], row["segment_type_id"]].append(row)
+
+    for rows in groups.values():
+        by_course = {row["course_id"]: row for row in rows}
+        if len(rows) == len(by_course) == len(course_ids):
+            yield [by_course[course_id] for course_id in course_ids]
+
+
+def common_segments(course_ids):
+    with db.read() as conn:
+        _selected_subject(conn, course_ids)
+        candidates = []
+        for rows in _common_groups(conn, course_ids):
+            first = rows[0]
+            candidate = {key: first[key] for key in ("title", "segment_type_id", "segment_type_name")}
+            candidate["segment_ids"] = [row["id"] for row in rows]
+            for field in ("sort", "notes"):
+                candidate[field] = first[field] if all(row[field] == first[field] for row in rows) else None
+            candidates.append(candidate)
+        return sorted(candidates, key=lambda item: (item["title"], item["segment_type_id"]))
+
+
+def update_common_segments(course_ids, segment_ids, match, fields):
+    with db.tx() as conn:
+        _selected_subject(conn, course_ids)
+        rows = next(_common_groups(conn, course_ids, match), [])
+        if {row["id"] for row in rows} != set(segment_ids):
+            raise Conflict("共同段已发生变化，请重新选择后再保存")
+        conn.executemany(UPDATE_SEGMENT, (dict(row) | fields for row in rows))
+        return len(rows)
+
+
 def create_segment(*, course_id, segment_type_id, title, sort, notes, actor_id):
     return _create_segments(
         [course_id], segment_type_id, [title], sort, notes, actor_id,
@@ -50,12 +114,7 @@ def create_segment_batch(*, course_ids, segment_type_id, title, count, notes, ac
 def _create_segments(course_ids, segment_type_id, titles, sort, notes, actor_id):
     now = int(time.time())
     with db.tx() as conn:
-        placeholders = ", ".join("?" for _ in course_ids)
-        course_subjects = [row["subject_id"] for row in conn.execute(
-            f"SELECT subject_id FROM course WHERE id IN ({placeholders})", course_ids,
-        )]
-        if len(course_subjects) != len(course_ids):
-            raise NotFound("课程不存在")
+        subject_id = _selected_subject(conn, course_ids)
 
         segment_type = conn.execute(
             "SELECT subject_id, workflow_id FROM segment_type WHERE id = ?",
@@ -63,7 +122,7 @@ def _create_segments(course_ids, segment_type_id, titles, sort, notes, actor_id)
         ).fetchone()
         if segment_type is None:
             raise NotFound("段类型不存在")
-        if any(subject_id != segment_type["subject_id"] for subject_id in course_subjects):
+        if subject_id != segment_type["subject_id"]:
             raise BadRequest("段类型必须与课程属于同一学科")
 
         workflow_id = segment_type["workflow_id"]
@@ -130,10 +189,7 @@ def update_segment(segment_id, fields):
     with db.tx() as conn:
         segment = _get_segment(conn, segment_id)
         segment.update(fields)
-        conn.execute(
-            "UPDATE segment SET title = :title, sort = :sort, notes = :notes WHERE id = :id",
-            segment,
-        )
+        conn.execute(UPDATE_SEGMENT, segment)
         return segment
 
 

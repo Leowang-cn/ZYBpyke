@@ -166,7 +166,7 @@ def test_segment_batch_across_courses_validates_then_creates_atomically(setup):
         ({"course_id": first_course}, 400),
         ({"course_ids": [first_course, other_course]}, 400),
         ({"course_ids": [first_course, other_course + 1]}, 404),
-        ({"count": 51}, 400),
+        ({"count": 101}, 400),
     ):
         assert client.post(url, headers=headers, json=payload | changes).status_code == status
     member = app.test_client()

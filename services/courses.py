@@ -8,23 +8,37 @@ from werkzeug.exceptions import Conflict, NotFound
 import db
 
 
+COURSE_SOURCE = " FROM course AS c JOIN subject AS s ON s.id = c.subject_id"
 COURSE_SELECT = """
     SELECT c.id, c.subject_id, s.name AS subject_name, c.title, c.launch_date,
            c.notes, c.created_at, c.updated_at
-    FROM course AS c JOIN subject AS s ON s.id = c.subject_id
-"""
+""" + COURSE_SOURCE
 
 
-def course_page(subject_id, offset, limit):
-    conn = db.get_db()
+def _search_filter(subject_id, keyword):
+    conditions = []
+    params = []
+    if subject_id is not None:
+        conditions.append("c.subject_id = ?")
+        params.append(subject_id)
+    if keyword:
+        conditions.append("instr(lower(c.title), lower(?)) > 0")
+        params.append(keyword)
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+    return where + " ORDER BY c.id DESC", params
+
+
+def course_page(subject_id, offset, limit, *, keyword=""):
+    filters, params = _search_filter(subject_id, keyword)
     return [
         dict(row)
-        for row in conn.execute(
-            COURSE_SELECT
-            + " WHERE (? IS NULL OR c.subject_id = ?) ORDER BY c.id DESC LIMIT ? OFFSET ?",
-            (subject_id, subject_id, limit, offset),
-        )
+        for row in db.get_db().execute(COURSE_SELECT + filters + " LIMIT ? OFFSET ?", (*params, limit, offset))
     ]
+
+
+def matching_course_ids(subject_id, keyword):
+    filters, params = _search_filter(subject_id, keyword)
+    return [row[0] for row in db.get_db().execute("SELECT c.id" + COURSE_SOURCE + filters, params)]
 
 
 def get_course(course_id):

@@ -12,9 +12,19 @@
         </header>
         <p id="course-filter-status" class="directory-status" role="status" hidden></p>
         <div id="course-subject-panel" role="tabpanel" tabindex="0" hidden>
+            <form id="course-search" class="course-actions course-search" role="search" aria-label="按课程名称搜索">
+                <div class="field">
+                    <label for="course-search-query">课程名称</label>
+                    <input id="course-search-query" name="q" type="search" placeholder="输入课程名称关键词">
+                </div>
+                <button class="text-button" type="submit">搜索</button>
+                <button id="clear-course-search" class="text-button" type="button" hidden>清除搜索</button>
+            </form>
             {% if can_edit_courses %}
                 <div class="course-actions course-segment-selection" id="course-segment-selection" hidden>
+                    <button id="select-course-results" class="text-button" type="button" disabled>全选结果</button>
                     <button id="batch-create-segment" class="text-button" type="button" aria-describedby="course-segment-selection-status" disabled>批量建段</button>
+                    <button id="batch-edit-segment" class="text-button" type="button" aria-describedby="course-segment-selection-status" disabled>批量编辑段</button>
                     <span id="course-segment-selection-status" role="status"></span>
                     <button id="clear-course-segment-selection" class="text-button" type="button" hidden>清空选择</button>
                 </div>
@@ -295,7 +305,7 @@
                 </div>
                 <div class="field" data-batch-count hidden>
                     <label for="segment-count">每门课程的段数</label>
-                    <input id="segment-count" name="count" type="number" min="1" max="50" step="1" value="1" disabled required>
+                    <input id="segment-count" name="count" type="number" min="1" max="100" step="1" value="1" disabled required>
                 </div>
             </div>
             <div class="field">
@@ -307,6 +317,36 @@
             <div class="dialog-actions">
                 <button class="text-button" type="button" data-cancel>取消</button>
                 <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="batch-edit-segment-dialog" class="edit-dialog" aria-labelledby="batch-edit-segment-title">
+        <form>
+            <h2 id="batch-edit-segment-title">批量编辑段</h2>
+            <p id="batch-edit-segment-target" class="course-form-hint"></p>
+            <div class="field">
+                <label for="batch-edit-segment-choice">共同段</label>
+                <select id="batch-edit-segment-choice" name="segment" aria-describedby="batch-edit-segment-help" required></select>
+                <p id="batch-edit-segment-help" class="course-form-hint">每门所选课程都须恰好有一个名称和类型相同的段。</p>
+            </div>
+            <div id="batch-edit-segment-fields" class="batch-edit-segment-fields" hidden>
+                <div class="field">
+                    <label class="check-field"><input type="checkbox" data-segment-change="title" aria-controls="batch-segment-name"> 修改段名称</label>
+                    <input id="batch-segment-name" name="title" aria-label="新段名称" disabled required>
+                </div>
+                <div class="field">
+                    <label class="check-field"><input type="checkbox" data-segment-change="sort" aria-controls="batch-segment-sort"> 修改顺序</label>
+                    <input id="batch-segment-sort" name="sort" type="number" min="0" max="9007199254740991" step="1" aria-label="新段顺序" disabled required>
+                </div>
+                <div class="field">
+                    <label class="check-field"><input type="checkbox" data-segment-change="notes" aria-controls="batch-segment-notes"> 修改备注</label>
+                    <textarea id="batch-segment-notes" name="notes" rows="3" aria-label="新段备注" disabled></textarea>
+                </div>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit" disabled>保存</button>
             </div>
         </form>
     </dialog>

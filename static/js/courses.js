@@ -17,24 +17,30 @@ const tasksPanel = document.querySelector("#course-tasks-panel");
 const taskScheduleFilter = document.querySelector("#course-task-schedule-filter");
 const subjectTabs = document.querySelector("#course-subject-tabs");
 const subjectPanel = document.querySelector("#course-subject-panel");
+const courseSearch = document.querySelector("#course-search");
+const clearCourseSearch = document.querySelector("#clear-course-search");
 const filterStatus = document.querySelector("#course-filter-status");
 const createCourse = document.querySelector("#create-course");
 const batchCourse = document.querySelector("#batch-create-course");
 const batchSegment = document.querySelector("#batch-create-segment");
+const batchEditSegment = document.querySelector("#batch-edit-segment");
+const selectCourseResults = document.querySelector("#select-course-results");
 const segmentSelection = document.querySelector("#course-segment-selection");
 const segmentSelectionStatus = document.querySelector("#course-segment-selection-status");
 const clearSegmentSelection = document.querySelector("#clear-course-segment-selection");
 const courseDialog = document.querySelector("#course-dialog");
 const segmentDialog = document.querySelector("#segment-dialog");
+const batchEditSegmentDialog = document.querySelector("#batch-edit-segment-dialog");
 const deleteDialog = document.querySelector("#course-delete-dialog");
 
 let currentCourse;
 let subjects = [];
 let activeSubjectId;
+let courseQuery = "";
+let selectionRequest;
 let subjectsRequest;
 let detailRequest;
 const selectedCourses = new Set();
-const maxBatchSegments = 100;
 
 function actionButton(label, onClick, accessibleLabel = label) {
     const button = document.createElement("button");
@@ -123,7 +129,8 @@ const batchAssignment = bindBatchAssignment((courseId) => {
 });
 
 const loadCourses = tablePager("course-list", async (page) => {
-    const params = new URLSearchParams({ page, subject_id: activeSubjectId });
+    const params = courseSearchParams();
+    params.set("page", page);
     const { courses, has_more } = await apiFetch("/api/courses?" + params);
     return { items: courses, has_more };
 }, (row, course) => {
@@ -132,16 +139,15 @@ const loadCourses = tablePager("course-list", async (page) => {
         cell.className = "course-selection-cell";
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
+        checkbox.value = course.id;
         checkbox.checked = selectedCourses.has(course.id);
         checkbox.setAttribute("aria-label", "选择课程 " + course.title);
         checkbox.addEventListener("change", () => {
-            if (!checkbox.checked) {
-                selectedCourses.delete(course.id);
-            } else if (selectedCourses.size < maxBatchSegments) {
+            selectionRequest = undefined;
+            if (checkbox.checked) {
                 selectedCourses.add(course.id);
             } else {
-                checkbox.checked = false;
-                showToast("一次最多选择 " + maxBatchSegments + " 门课程。");
+                selectedCourses.delete(course.id);
             }
             updateSegmentSelection();
         });
@@ -152,7 +158,7 @@ const loadCourses = tablePager("course-list", async (page) => {
     link.textContent = course.title;
     row.insertCell().append(link);
     appendCells(row, [course.launch_date || "—"]);
-}, "当前学科暂无课程。");
+}, "没有符合条件的课程。");
 
 const loadSegments = tablePager("course-segments", async (page) => {
     const params = new URLSearchParams({ course_id: currentCourse.id, page });
@@ -223,27 +229,89 @@ function setChoices(select, choices, placeholderText, selectedId = "") {
     }
 }
 
+function courseSearchParams() {
+    return new URLSearchParams({ subject_id: activeSubjectId, q: courseQuery });
+}
+
 function updateSegmentSelection() {
     if (!batchSegment) {
         return;
     }
     const count = selectedCourses.size;
-    batchSegment.disabled = count < 2;
-    clearSegmentSelection.hidden = count === 0;
-    segmentSelectionStatus.textContent = count ? "已选 " + count + " 门课程" : "勾选至少两门课程后可批量建段。";
+    const selecting = Boolean(selectionRequest);
+    selectCourseResults.disabled = selecting;
+    batchSegment.disabled = selecting || count < 2;
+    batchEditSegment.disabled = selecting || count < 2;
+    clearSegmentSelection.hidden = count === 0 && !selecting;
+    segmentSelectionStatus.textContent = count ? "已选 " + count + " 门课程" : "勾选至少两门课程后可批量操作。";
+    if (selecting) {
+        segmentSelectionStatus.textContent = "正在选择所有结果…";
+    }
 }
 
-function resetSegmentSelection() {
-    selectedCourses.clear();
-    for (const checkbox of subjectPanel.querySelectorAll('input[type="checkbox"]:checked')) {
-        checkbox.checked = false;
+function syncCourseCheckboxes() {
+    for (const checkbox of subjectPanel.querySelectorAll('#course-list-table input[type="checkbox"]')) {
+        checkbox.checked = selectedCourses.has(Number(checkbox.value));
     }
     updateSegmentSelection();
 }
 
+function resetSegmentSelection() {
+    selectionRequest = undefined;
+    selectedCourses.clear();
+    syncCourseCheckboxes();
+}
+
+async function selectAllCourseResults() {
+    const request = Symbol();
+    selectionRequest = request;
+    updateSegmentSelection();
+    try {
+        const { course_ids: ids } = await apiFetch("/api/courses/selection?" + courseSearchParams());
+        if (selectionRequest !== request) {
+            return;
+        }
+        selectedCourses.clear();
+        for (const id of ids) {
+            selectedCourses.add(id);
+        }
+        if (!ids.length) {
+            showToast("没有可选择的课程。");
+        }
+    } catch (error) {
+        if (selectionRequest === request) {
+            showToast(error.message);
+        }
+    } finally {
+        if (selectionRequest === request) {
+            selectionRequest = undefined;
+            syncCourseCheckboxes();
+        }
+    }
+}
+
+function applyCourseSearch(query) {
+    if (courseQuery !== query) {
+        courseQuery = query;
+        resetSegmentSelection();
+    }
+    courseSearch.elements.q.value = query;
+    clearCourseSearch.hidden = !query;
+    loadCourses(1);
+}
+
+courseSearch.addEventListener("submit", (event) => {
+    event.preventDefault();
+    applyCourseSearch(courseSearch.elements.q.value.trim());
+});
+clearCourseSearch.addEventListener("click", () => applyCourseSearch(""));
+
 function activateSubject(subjectId) {
     if (subjectId !== activeSubjectId) {
         resetSegmentSelection();
+        courseQuery = "";
+        courseSearch.reset();
+        clearCourseSearch.hidden = true;
     }
     activeSubjectId = subjectId;
     for (const tab of subjectTabs.children) {
@@ -491,6 +559,8 @@ function openCourseDialog(mode, course) {
 }
 
 let segmentChoicesRequest;
+let commonSegmentRequest;
+let commonSegments = [];
 
 async function openSegmentDialog(mode, segment) {
     const edit = mode === "edit";
@@ -511,7 +581,6 @@ async function openSegmentDialog(mode, segment) {
     target.hidden = !batch;
     if (batch) {
         target.textContent = "为已选的 " + courseIds.length + " 门课程创建相同的段。";
-        form.elements.count.max = Math.floor(maxBatchSegments / courseIds.length);
     }
 
     const request = Symbol();
@@ -547,6 +616,65 @@ async function openSegmentDialog(mode, segment) {
     }
 }
 
+function updateBatchEditFields(form) {
+    const choice = form.elements.segment.value;
+    const hasSegment = choice !== "";
+    form.querySelector("#batch-edit-segment-fields").hidden = !hasSegment;
+    let hasChanges = false;
+    for (const checkbox of form.querySelectorAll("[data-segment-change]")) {
+        const enabled = hasSegment && checkbox.checked;
+        form.elements[checkbox.dataset.segmentChange].disabled = !enabled;
+        hasChanges ||= enabled;
+    }
+    form.querySelector('[type="submit"]').disabled = !hasChanges || form.querySelector("[data-cancel]").disabled;
+}
+
+function chooseCommonSegment(form) {
+    const segment = commonSegments[form.elements.segment.value];
+    for (const checkbox of form.querySelectorAll("[data-segment-change]")) {
+        checkbox.checked = false;
+        const field = checkbox.dataset.segmentChange;
+        const value = segment?.[field];
+        form.elements[field].value = field === "sort" && !Number.isSafeInteger(value) ? "" : value ?? "";
+    }
+    updateBatchEditFields(form);
+}
+
+async function openBatchEditSegments() {
+    const courseIds = Array.from(selectedCourses);
+    const form = prepareDialog(batchEditSegmentDialog, "批量编辑段", "batch-edit");
+    form.dataset.courseIds = courseIds.join(",");
+    form.querySelector("#batch-edit-segment-target").textContent = "将同时更新 " + courseIds.length + " 门课程中的所选段。";
+    const select = form.elements.segment;
+    commonSegments = [];
+    select.replaceChildren(new Option("正在查找共同段…", ""));
+    select.disabled = true;
+    chooseCommonSegment(form);
+    const request = Symbol();
+    commonSegmentRequest = request;
+    batchEditSegmentDialog.showModal();
+
+    try {
+        const { segments } = await apiFetch("/api/segments/batch/common", {
+            method: "POST", body: { course_ids: courseIds },
+        });
+        if (commonSegmentRequest !== request || !batchEditSegmentDialog.open) {
+            return;
+        }
+        commonSegments = segments;
+        select.replaceChildren(new Option(segments.length ? "选择共同段" : "所选课程没有共同段", ""));
+        for (const [index, segment] of segments.entries()) {
+            select.add(new Option(segment.title + " · " + segment.segment_type_name, index));
+        }
+        select.disabled = !segments.length;
+    } catch (error) {
+        if (commonSegmentRequest === request && batchEditSegmentDialog.open) {
+            select.replaceChildren(new Option("共同段加载失败", ""));
+            showFormError(form, error.message);
+        }
+    }
+}
+
 function openDeleteDialog(course, segment) {
     const entity = segment ? "段" : "课程";
     const title = segment?.title ?? course.title;
@@ -566,6 +694,8 @@ if (createCourse) {
     document.querySelector("#delete-course").addEventListener("click", () => openDeleteDialog(currentCourse));
     document.querySelector("#create-segment").addEventListener("click", () => openSegmentDialog("create"));
     batchSegment.addEventListener("click", () => openSegmentDialog("batch"));
+    batchEditSegment.addEventListener("click", openBatchEditSegments);
+    selectCourseResults.addEventListener("click", selectAllCourseResults);
     clearSegmentSelection.addEventListener("click", resetSegmentSelection);
 
     bindDialog(courseDialog, (fields, { mode, courseId }) => {
@@ -596,10 +726,7 @@ if (createCourse) {
             activateSubject(result.courses[0].subject_id);
             showToast("已新建 " + result.courses.length + " 门课程。");
         } else {
-            if (activeSubjectId !== result.course.subject_id) {
-                resetSegmentSelection();
-                activeSubjectId = result.course.subject_id;
-            }
+            activateSubject(result.course.subject_id);
             showToast("课程已新建。");
             window.location.hash = "#/courses/" + result.course.id;
         }
@@ -622,7 +749,6 @@ if (createCourse) {
         return apiFetch("/api/segments", { method: "POST", body });
     }, (result, { mode, courseIds }) => {
         if (mode === "batch") {
-            resetSegmentSelection();
             showToast("已为 " + courseIds.split(",").length + " 门课程新建 " + result.segments.length + " 个段。");
             return;
         }
@@ -632,6 +758,26 @@ if (createCourse) {
             loadTasks();
         }
     });
+
+    const batchEditForm = batchEditSegmentDialog.querySelector("form");
+    batchEditForm.elements.segment.addEventListener("change", () => chooseCommonSegment(batchEditForm));
+    for (const checkbox of batchEditForm.querySelectorAll("[data-segment-change]")) {
+        checkbox.addEventListener("change", () => updateBatchEditFields(batchEditForm));
+    }
+    bindDialog(batchEditSegmentDialog, (fields, { courseIds }) => {
+        const segment = commonSegments[fields.get("segment")];
+        const body = {
+            course_ids: courseIds.split(",").map(Number),
+            segment_ids: segment.segment_ids,
+            match: { title: segment.title, segment_type_id: segment.segment_type_id },
+        };
+        for (const field of ["title", "sort", "notes"]) {
+            if (fields.has(field)) {
+                body[field] = field === "sort" ? Number(fields.get(field)) : fields.get(field);
+            }
+        }
+        return apiFetch("/api/segments/batch", { method: "PATCH", body });
+    }, ({ updated_count: count }) => showToast("已更新 " + count + " 个段。"));
 
     bindDialog(deleteDialog, (_, { mode, courseId, segmentId }) => {
         const path = mode === "segment" ? "/api/segments/" + segmentId : "/api/courses/" + courseId;

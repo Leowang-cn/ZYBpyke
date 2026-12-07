@@ -52,21 +52,40 @@ def _course_fields(allowed, required=()):
     return data
 
 
+def _search_filters():
+    subject_id = request.args.get("subject_id")
+    if subject_id is not None:
+        try:
+            subject_id = int(subject_id)
+        except ValueError as error:
+            raise BadRequest("请选择有效的学科") from error
+        if not _valid_id(subject_id):
+            raise BadRequest("请选择有效的学科")
+    keyword = _text(request.args.get("q", ""), "搜索关键词", allow_empty=True).strip()
+    return subject_id, keyword
+
+
 @courses.get("/courses")
 @login_required
 def list_courses():
     try:
         page = int(request.args.get("page", "1"))
-        subject_id = request.args.get("subject_id")
-        subject_id = int(subject_id) if subject_id is not None else None
     except ValueError as error:
-        raise BadRequest("页码或学科无效") from error
+        raise BadRequest("页码无效") from error
     if not 1 <= page <= SQLITE_MAX_INTEGER // PAGE_SIZE:
         raise BadRequest("页码超出范围")
-    if subject_id is not None and not _valid_id(subject_id):
-        raise BadRequest("请选择有效的学科")
-    rows = service.course_page(subject_id, (page - 1) * PAGE_SIZE, PAGE_SIZE + 1)
+    subject_id, keyword = _search_filters()
+    rows = service.course_page(subject_id, (page - 1) * PAGE_SIZE, PAGE_SIZE + 1, keyword=keyword)
     return jsonify(courses=rows[:PAGE_SIZE], page=page, has_more=len(rows) > PAGE_SIZE)
+
+
+@courses.get("/courses/selection")
+@admin_required
+def select_courses():
+    subject_id, keyword = _search_filters()
+    if subject_id is None:
+        raise BadRequest("请选择有效的学科")
+    return jsonify(course_ids=service.matching_course_ids(subject_id, keyword))
 
 
 @courses.post("/courses")

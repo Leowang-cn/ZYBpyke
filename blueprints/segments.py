@@ -31,8 +31,7 @@ def _query_integer(name, label, default=None, maximum=SQLITE_MAX_INTEGER):
     return value
 
 
-def _fields(allowed):
-    data = request.get_json(silent=True)
+def _fields(data, allowed):
     if not isinstance(data, dict) or not data or data.keys() - allowed:
         raise BadRequest("提交的段字段不正确")
 
@@ -57,13 +56,27 @@ def _fields(allowed):
 
 
 def _create_fields(allowed):
-    data = _fields(allowed)
+    data = _fields(request.get_json(silent=True), allowed)
     if not _valid_id(data.get("segment_type_id")):
         raise BadRequest("请选择有效的段类型")
     if "title" not in data:
         raise BadRequest("请填写段名称")
     data.setdefault("notes", "")
     return data
+
+
+def _distinct_ids(values):
+    return (
+        isinstance(values, list) and len(values) >= 2
+        and all(_valid_id(value) for value in values) and len(set(values)) == len(values)
+    )
+
+
+def _batch_course_ids(data):
+    course_ids = data.pop("course_ids", None)
+    if not _distinct_ids(course_ids):
+        raise BadRequest("请选择至少两门不同的有效课程")
+    return course_ids
 
 
 @segments.get("/segments")
@@ -91,14 +104,9 @@ def create():
 def create_batch():
     data = _create_fields((CREATE_FIELDS - {"sort"}) | {"course_ids", "count"})
     if "course_ids" in data:
-        course_ids = data.pop("course_ids")
-        if (
-            "course_id" in data or not isinstance(course_ids, list)
-            or not 2 <= len(course_ids) <= service.MAX_BATCH_SEGMENTS
-            or not all(_valid_id(value) for value in course_ids)
-            or len(set(course_ids)) != len(course_ids)
-        ):
-            raise BadRequest("请选择至少两门不同的有效课程")
+        if "course_id" in data:
+            raise BadRequest("请使用统一的课程选择方式")
+        course_ids = _batch_course_ids(data)
         data.setdefault("count", 1)
     else:
         course_id = data.pop("course_id", None)
@@ -107,10 +115,44 @@ def create_batch():
         course_ids = [course_id]
 
     count = data.get("count")
-    if type(count) is not int or count < 1 or count * len(course_ids) > service.MAX_BATCH_SEGMENTS:
-        raise BadRequest(f"每门课的建段数量须为正整数，单批最多创建 {service.MAX_BATCH_SEGMENTS} 个段")
+    if type(count) is not int or not 1 <= count <= service.MAX_SEGMENTS_PER_COURSE:
+        raise BadRequest(f"每门课的建段数量须为 1 到 {service.MAX_SEGMENTS_PER_COURSE} 的整数")
     records = service.create_segment_batch(course_ids=course_ids, **data, actor_id=current_member()["id"])
     return jsonify(segments=records), 201
+
+
+@segments.post("/segments/batch/common")
+@admin_required
+def list_common():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.keys() != {"course_ids"}:
+        raise BadRequest("请选择至少两门不同的有效课程")
+    return jsonify(segments=service.common_segments(_batch_course_ids(data)))
+
+
+@segments.patch("/segments/batch")
+@admin_required
+def update_batch():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise BadRequest("提交的段字段不正确")
+    course_ids = _batch_course_ids(data)
+    segment_ids = data.pop("segment_ids", None)
+    if not _distinct_ids(segment_ids) or len(segment_ids) != len(course_ids):
+        raise BadRequest("请选择每门课程中匹配的段")
+    match = data.pop("match", None)
+    if (
+        not isinstance(match, dict) or match.keys() != {"title", "segment_type_id"}
+        or not isinstance(match["title"], str) or not _valid_id(match["segment_type_id"])
+    ):
+        raise BadRequest("请选择要修改的共同段")
+    try:
+        match["title"].encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise BadRequest("共同段名称包含无效字符") from error
+    fields = _fields(data, EDITABLE_FIELDS)
+    count = service.update_common_segments(course_ids, segment_ids, match, fields)
+    return jsonify(updated_count=count)
 
 
 @segments.patch("/segments/<int:segment_id>")
@@ -118,7 +160,7 @@ def create_batch():
 def update(segment_id):
     if not _valid_id(segment_id):
         raise NotFound("段不存在")
-    segment = service.update_segment(segment_id, _fields(EDITABLE_FIELDS))
+    segment = service.update_segment(segment_id, _fields(request.get_json(silent=True), EDITABLE_FIELDS))
     return jsonify(segment=segment)
 
 
