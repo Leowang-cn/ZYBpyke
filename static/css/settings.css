@@ -40,6 +40,17 @@
     max-width: 17rem;
 }
 
+#settings-holiday-dates {
+    width: min(100%, 28rem);
+    padding: 0.55rem 0.7rem;
+    border: 1px solid #becdc1;
+    border-radius: 0.45rem;
+    background: white;
+    color: inherit;
+    font: inherit;
+    resize: vertical;
+}
+
 .settings-actions {
     display: flex;
     align-items: center;

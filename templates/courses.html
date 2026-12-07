@@ -2,10 +2,7 @@
 <div id="course-directory" class="directory" hidden>
     <section id="course-list-panel" class="directory-card" aria-label="课程列表">
         <header class="directory-heading">
-            <div class="course-filter field">
-                <label for="course-subject-filter">学科</label>
-                <select id="course-subject-filter"><option value="">全部学科</option></select>
-            </div>
+            <div id="course-subject-tabs" class="course-subject-tabs" role="tablist" aria-label="学科"></div>
             {% if can_edit_courses %}
                 <div class="course-actions">
                     <button id="batch-create-course" class="text-button" type="button" disabled>批量建课</button>
@@ -14,22 +11,31 @@
             {% endif %}
         </header>
         <p id="course-filter-status" class="directory-status" role="status" hidden></p>
-        <p id="course-list-status" class="directory-status" role="status" hidden></p>
-        <div class="directory-table-wrap">
-            <table id="course-list-table" class="directory-table" aria-label="课程列表" hidden>
-                <thead><tr>
-                    <th scope="col">课程名称</th>
-                    <th scope="col">学科</th>
-                    <th scope="col">目标上架日</th>
-                </tr></thead>
-                <tbody></tbody>
-            </table>
+        <div id="course-subject-panel" role="tabpanel" tabindex="0" hidden>
+            {% if can_edit_courses %}
+                <div class="course-actions course-segment-selection" id="course-segment-selection" hidden>
+                    <button id="batch-create-segment" class="text-button" type="button" aria-describedby="course-segment-selection-status" disabled>批量建段</button>
+                    <span id="course-segment-selection-status" role="status"></span>
+                    <button id="clear-course-segment-selection" class="text-button" type="button" hidden>清空选择</button>
+                </div>
+            {% endif %}
+            <p id="course-list-status" class="directory-status" role="status" hidden></p>
+            <div class="directory-table-wrap">
+                <table id="course-list-table" class="directory-table" aria-label="课程列表" hidden>
+                    <thead><tr>
+                        {% if can_edit_courses %}<th scope="col" class="course-selection-cell">选择</th>{% endif %}
+                        <th scope="col">课程名称</th>
+                        <th scope="col">目标上架日</th>
+                    </tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <footer id="course-list-pagination" class="directory-pagination" aria-label="课程列表分页" hidden>
+                <span data-page-summary></span>
+                <button class="text-button" type="button" data-prev>上一页</button>
+                <button class="text-button" type="button" data-next>下一页</button>
+            </footer>
         </div>
-        <footer id="course-list-pagination" class="directory-pagination" aria-label="课程列表分页" hidden>
-            <span data-page-summary></span>
-            <button class="text-button" type="button" data-prev>上一页</button>
-            <button class="text-button" type="button" data-next>下一页</button>
-        </footer>
     </section>
 
     <div id="course-detail-panel" class="directory" hidden>
@@ -61,7 +67,6 @@
                 <h2 id="course-segments-title">段</h2>
                 {% if can_edit_courses %}
                     <div class="course-actions">
-                        <button id="batch-create-segment" class="text-button" type="button">批量建段</button>
                         <button id="create-segment" class="primary-button" type="button">新增段</button>
                     </div>
                 {% endif %}
@@ -274,6 +279,7 @@
     <dialog id="segment-dialog" class="edit-dialog" aria-labelledby="segment-dialog-title">
         <form>
             <h2 id="segment-dialog-title"></h2>
+            <p id="segment-batch-target" class="course-form-hint" hidden></p>
             <div class="field">
                 <label id="segment-title-label" for="segment-title">段名称</label>
                 <input id="segment-title" name="title" required autofocus>
@@ -288,15 +294,15 @@
                     <input id="segment-sort" name="sort" type="number" min="0" step="1" disabled required>
                 </div>
                 <div class="field" data-batch-count hidden>
-                    <label for="segment-count">段数量</label>
-                    <input id="segment-count" name="count" type="number" min="2" max="100" step="1" value="2" disabled required>
+                    <label for="segment-count">每门课程的段数</label>
+                    <input id="segment-count" name="count" type="number" min="1" max="50" step="1" value="1" disabled required>
                 </div>
             </div>
             <div class="field">
                 <label for="segment-notes">备注</label>
                 <textarea id="segment-notes" name="notes" rows="3"></textarea>
             </div>
-            <p class="course-form-hint" data-batch-hint hidden>系统会在名称后加序号。</p>
+            <p class="course-form-hint" data-batch-hint hidden>每门课创建多个段时，系统会在名称后加序号。</p>
             <p class="form-error" role="alert" hidden></p>
             <div class="dialog-actions">
                 <button class="text-button" type="button" data-cancel>取消</button>

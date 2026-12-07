@@ -10,6 +10,7 @@ from services.workflow_lock import lock_workflow
 
 
 MAX_SORT = 2**63 - 1
+MAX_BATCH_SEGMENTS = 100
 SEGMENT_FIELDS = """
     SELECT s.id, s.course_id, s.segment_type_id, s.title, s.sort, s.notes,
            s.created_at, st.name AS segment_type_name
@@ -37,22 +38,23 @@ def _get_segment(conn, segment_id):
 
 def create_segment(*, course_id, segment_type_id, title, sort, notes, actor_id):
     return _create_segments(
-        course_id, segment_type_id, [title], sort, notes, actor_id,
+        [course_id], segment_type_id, [title], sort, notes, actor_id,
     )[0]
 
 
-def create_segment_batch(*, course_id, segment_type_id, title, count, notes, actor_id):
+def create_segment_batch(*, course_ids, segment_type_id, title, count, notes, actor_id):
     titles = [title] if count == 1 else [f"{title} {number}" for number in range(1, count + 1)]
-    return _create_segments(course_id, segment_type_id, titles, None, notes, actor_id)
+    return _create_segments(course_ids, segment_type_id, titles, None, notes, actor_id)
 
 
-def _create_segments(course_id, segment_type_id, titles, sort, notes, actor_id):
+def _create_segments(course_ids, segment_type_id, titles, sort, notes, actor_id):
     now = int(time.time())
     with db.tx() as conn:
-        course = conn.execute(
-            "SELECT subject_id FROM course WHERE id = ?", (course_id,)
-        ).fetchone()
-        if course is None:
+        placeholders = ", ".join("?" for _ in course_ids)
+        course_subjects = [row["subject_id"] for row in conn.execute(
+            f"SELECT subject_id FROM course WHERE id IN ({placeholders})", course_ids,
+        )]
+        if len(course_subjects) != len(course_ids):
             raise NotFound("课程不存在")
 
         segment_type = conn.execute(
@@ -61,7 +63,7 @@ def _create_segments(course_id, segment_type_id, titles, sort, notes, actor_id):
         ).fetchone()
         if segment_type is None:
             raise NotFound("段类型不存在")
-        if course["subject_id"] != segment_type["subject_id"]:
+        if any(subject_id != segment_type["subject_id"] for subject_id in course_subjects):
             raise BadRequest("段类型必须与课程属于同一学科")
 
         workflow_id = segment_type["workflow_id"]
@@ -83,38 +85,45 @@ def _create_segments(course_id, segment_type_id, titles, sort, notes, actor_id):
         if any(not step["has_primary"] for step in steps):
             raise Conflict("工作流的每个环节都需要一个负责工种")
 
-        if sort is None:
-            sort = conn.execute(
-                "SELECT COALESCE(MAX(sort), -1) FROM segment WHERE course_id = ?",
-                (course_id,),
-            ).fetchone()[0] + 1
-        if sort + len(titles) - 1 > MAX_SORT:
-            raise Conflict("段顺序已达上限，请指定顺序")
-
         created = []
-        for position, title in enumerate(titles, start=sort):
-            segment_id = conn.execute(
-                """
-                INSERT INTO segment (course_id, segment_type_id, title, sort, notes, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (course_id, segment_type_id, title, position, notes, now),
-            ).lastrowid
-            conn.executemany(
-                """
-                INSERT INTO task (course_id, segment_id, step_id, name, duration_hours,
-                                  sort, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                [
-                    (course_id, segment_id, step["id"], step["name"], step["duration_hours"],
-                     step["sort"], now, now)
-                    for step in steps
-                ],
-            )
-            created.append(_get_segment(conn, segment_id))
+        for course_id in course_ids:
+            created.extend(_insert_segments(
+                conn, course_id, segment_type_id, titles, sort, notes, steps, now,
+            ))
         lock_workflow(conn, workflow_id, created[0]["id"], actor_id, now)
         return created
+
+
+def _insert_segments(conn, course_id, segment_type_id, titles, sort, notes, steps, now):
+    if sort is None:
+        sort = conn.execute(
+            "SELECT COALESCE(MAX(sort), -1) FROM segment WHERE course_id = ?",
+            (course_id,),
+        ).fetchone()[0] + 1
+    if sort + len(titles) - 1 > MAX_SORT:
+        raise Conflict("段顺序已达上限，请指定顺序")
+
+    for position, title in enumerate(titles, start=sort):
+        segment_id = conn.execute(
+            """
+            INSERT INTO segment (course_id, segment_type_id, title, sort, notes, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (course_id, segment_type_id, title, position, notes, now),
+        ).lastrowid
+        conn.executemany(
+            """
+            INSERT INTO task (course_id, segment_id, step_id, name, duration_hours,
+                              sort, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (course_id, segment_id, step["id"], step["name"], step["duration_hours"],
+                 step["sort"], now, now)
+                for step in steps
+            ],
+        )
+        yield _get_segment(conn, segment_id)
 
 
 def update_segment(segment_id, fields):

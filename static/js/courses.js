@@ -15,18 +15,26 @@ const detailActions = document.querySelector("#course-detail-actions");
 const segmentsPanel = document.querySelector("#course-segments-panel");
 const tasksPanel = document.querySelector("#course-tasks-panel");
 const taskScheduleFilter = document.querySelector("#course-task-schedule-filter");
-const subjectFilter = document.querySelector("#course-subject-filter");
+const subjectTabs = document.querySelector("#course-subject-tabs");
+const subjectPanel = document.querySelector("#course-subject-panel");
 const filterStatus = document.querySelector("#course-filter-status");
 const createCourse = document.querySelector("#create-course");
 const batchCourse = document.querySelector("#batch-create-course");
+const batchSegment = document.querySelector("#batch-create-segment");
+const segmentSelection = document.querySelector("#course-segment-selection");
+const segmentSelectionStatus = document.querySelector("#course-segment-selection-status");
+const clearSegmentSelection = document.querySelector("#clear-course-segment-selection");
 const courseDialog = document.querySelector("#course-dialog");
 const segmentDialog = document.querySelector("#segment-dialog");
 const deleteDialog = document.querySelector("#course-delete-dialog");
 
 let currentCourse;
 let subjects = [];
+let activeSubjectId;
 let subjectsRequest;
 let detailRequest;
+const selectedCourses = new Set();
+const maxBatchSegments = 100;
 
 function actionButton(label, onClick, accessibleLabel = label) {
     const button = document.createElement("button");
@@ -115,18 +123,35 @@ const batchAssignment = bindBatchAssignment((courseId) => {
 });
 
 const loadCourses = tablePager("course-list", async (page) => {
-    const params = new URLSearchParams({ page });
-    if (subjectFilter.value) {
-        params.set("subject_id", subjectFilter.value);
-    }
+    const params = new URLSearchParams({ page, subject_id: activeSubjectId });
     const { courses, has_more } = await apiFetch("/api/courses?" + params);
     return { items: courses, has_more };
 }, (row, course) => {
+    if (batchSegment) {
+        const cell = row.insertCell();
+        cell.className = "course-selection-cell";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = selectedCourses.has(course.id);
+        checkbox.setAttribute("aria-label", "选择课程 " + course.title);
+        checkbox.addEventListener("change", () => {
+            if (!checkbox.checked) {
+                selectedCourses.delete(course.id);
+            } else if (selectedCourses.size < maxBatchSegments) {
+                selectedCourses.add(course.id);
+            } else {
+                checkbox.checked = false;
+                showToast("一次最多选择 " + maxBatchSegments + " 门课程。");
+            }
+            updateSegmentSelection();
+        });
+        cell.append(checkbox);
+    }
     const link = document.createElement("a");
     link.href = "#/courses/" + course.id;
     link.textContent = course.title;
     row.insertCell().append(link);
-    appendCells(row, [course.subject_name, course.launch_date || "—"]);
+    appendCells(row, [course.launch_date || "—"]);
 }, "当前学科暂无课程。");
 
 const loadSegments = tablePager("course-segments", async (page) => {
@@ -198,12 +223,82 @@ function setChoices(select, choices, placeholderText, selectedId = "") {
     }
 }
 
+function updateSegmentSelection() {
+    if (!batchSegment) {
+        return;
+    }
+    const count = selectedCourses.size;
+    batchSegment.disabled = count < 2;
+    clearSegmentSelection.hidden = count === 0;
+    segmentSelectionStatus.textContent = count ? "已选 " + count + " 门课程" : "勾选至少两门课程后可批量建段。";
+}
+
+function resetSegmentSelection() {
+    selectedCourses.clear();
+    for (const checkbox of subjectPanel.querySelectorAll('input[type="checkbox"]:checked')) {
+        checkbox.checked = false;
+    }
+    updateSegmentSelection();
+}
+
+function activateSubject(subjectId) {
+    if (subjectId !== activeSubjectId) {
+        resetSegmentSelection();
+    }
+    activeSubjectId = subjectId;
+    for (const tab of subjectTabs.children) {
+        const active = Number(tab.dataset.subjectId) === subjectId;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        if (active) {
+            subjectPanel.setAttribute("aria-labelledby", tab.id);
+        }
+    }
+    subjectPanel.hidden = subjectId === undefined;
+    if (subjectId !== undefined) {
+        loadCourses(1);
+    }
+}
+
+function renderSubjectTabs() {
+    subjectTabs.replaceChildren(...subjects.map(({ id, name }) => {
+        const tab = actionButton(name, () => {
+            if (activeSubjectId !== id) {
+                activateSubject(id);
+            }
+        });
+        tab.id = "course-subject-" + id;
+        tab.dataset.subjectId = id;
+        tab.classList.add("course-subject-tab");
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", subjectPanel.id);
+        return tab;
+    }));
+}
+
+subjectTabs.addEventListener("keydown", (event) => {
+    const tabs = Array.from(subjectTabs.children);
+    const index = tabs.indexOf(event.target);
+    const nextIndex = {
+        ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+    }[event.key];
+    if (index < 0 || nextIndex === undefined) {
+        return;
+    }
+    event.preventDefault();
+    tabs[nextIndex].click();
+    tabs[nextIndex].focus();
+});
+
 async function refreshSubjects() {
     const request = Symbol();
     subjectsRequest = request;
-    const selectedId = subjectFilter.value;
-    filterStatus.hidden = true;
-    subjectFilter.disabled = true;
+    subjectTabs.replaceChildren();
+    subjectPanel.hidden = true;
+    showStatus(filterStatus, "正在加载学科…");
     if (createCourse) {
         createCourse.disabled = true;
         batchCourse.disabled = true;
@@ -215,17 +310,18 @@ async function refreshSubjects() {
             return;
         }
         subjects = choices;
-        setChoices(subjectFilter, choices, "全部学科", selectedId);
-        subjectFilter.disabled = false;
-        if (subjectFilter.value !== selectedId) {
-            loadCourses(1);
+        renderSubjectTabs();
+        const selected = choices.find(({ id }) => id === activeSubjectId) ?? choices[0];
+        activateSubject(selected?.id);
+        filterStatus.hidden = Boolean(selected);
+        if (!selected) {
+            showStatus(filterStatus, createCourse ? "请先在「学科与段类型」中新增学科。" : "暂无学科。");
         }
         if (createCourse) {
-            createCourse.disabled = !choices.length;
-            batchCourse.disabled = !choices.length;
-            if (!choices.length) {
-                showStatus(filterStatus, "请先在「学科与段类型」中新增学科。");
-            }
+            createCourse.disabled = !selected;
+            batchCourse.disabled = !selected;
+            segmentSelection.hidden = !selected;
+            updateSegmentSelection();
         }
     } catch (error) {
         if (subjectsRequest === request) {
@@ -280,7 +376,6 @@ async function loadCourse(id) {
     }
 }
 
-subjectFilter.addEventListener("change", () => loadCourses(1));
 document.querySelector("#open-batch-deliverable").addEventListener("click", () => {
     const courseId = currentCourse?.id;
     if (courseId) {
@@ -311,7 +406,6 @@ export function showCourses(courseId = null) {
         loadCourse(courseId);
     } else {
         courseAttachments.hide();
-        loadCourses(1);
         refreshSubjects();
     }
 }
@@ -391,7 +485,7 @@ function openCourseDialog(mode, course) {
     toggleField(form, "[data-course-subject]", !edit);
     prepareBatchFields(form, batch, "#course-title-label", "课程名称");
     if (!edit) {
-        setChoices(form.elements.subject_id, subjects, "选择学科", subjectFilter.value);
+        setChoices(form.elements.subject_id, subjects, "选择学科", activeSubjectId);
     }
     courseDialog.showModal();
 }
@@ -399,12 +493,13 @@ function openCourseDialog(mode, course) {
 let segmentChoicesRequest;
 
 async function openSegmentDialog(mode, segment) {
-    const course = currentCourse;
     const edit = mode === "edit";
     const batch = mode === "batch";
+    const courseIds = batch ? Array.from(selectedCourses) : [currentCourse.id];
+    const subjectId = batch ? activeSubjectId : currentCourse.subject_id;
     const heading = { edit: "编辑段", batch: "批量建段", create: "新增段" }[mode];
     const form = prepareDialog(segmentDialog, heading, mode);
-    form.dataset.courseId = course.id;
+    form.dataset.courseIds = courseIds.join(",");
     form.dataset.segmentId = segment?.id ?? "";
     form.elements.title.value = segment?.title ?? "";
     form.elements.sort.value = segment?.sort ?? "";
@@ -412,6 +507,12 @@ async function openSegmentDialog(mode, segment) {
     toggleField(form, "[data-segment-type]", !edit);
     toggleField(form, "[data-segment-sort]", edit);
     prepareBatchFields(form, batch, "#segment-title-label", "段名称");
+    const target = form.querySelector("#segment-batch-target");
+    target.hidden = !batch;
+    if (batch) {
+        target.textContent = "为已选的 " + courseIds.length + " 门课程创建相同的段。";
+        form.elements.count.max = Math.floor(maxBatchSegments / courseIds.length);
+    }
 
     const request = Symbol();
     segmentChoicesRequest = request;
@@ -428,7 +529,7 @@ async function openSegmentDialog(mode, segment) {
 
     try {
         const choices = await listChoices("/api/segment-types", "segment_types", {
-            subject_id: course.subject_id,
+            subject_id: subjectId,
         });
         if (segmentChoicesRequest !== request || !segmentDialog.open) {
             return;
@@ -464,7 +565,8 @@ if (createCourse) {
     document.querySelector("#edit-course").addEventListener("click", () => openCourseDialog("edit", currentCourse));
     document.querySelector("#delete-course").addEventListener("click", () => openDeleteDialog(currentCourse));
     document.querySelector("#create-segment").addEventListener("click", () => openSegmentDialog("create"));
-    document.querySelector("#batch-create-segment").addEventListener("click", () => openSegmentDialog("batch"));
+    batchSegment.addEventListener("click", () => openSegmentDialog("batch"));
+    clearSegmentSelection.addEventListener("click", resetSegmentSelection);
 
     bindDialog(courseDialog, (fields, { mode, courseId }) => {
         const body = {
@@ -491,35 +593,41 @@ if (createCourse) {
             }
             showToast("课程已更新。");
         } else if (mode === "batch") {
-            subjectFilter.value = String(result.courses[0].subject_id);
-            loadCourses(1);
+            activateSubject(result.courses[0].subject_id);
             showToast("已新建 " + result.courses.length + " 门课程。");
         } else {
+            if (activeSubjectId !== result.course.subject_id) {
+                resetSegmentSelection();
+                activeSubjectId = result.course.subject_id;
+            }
             showToast("课程已新建。");
             window.location.hash = "#/courses/" + result.course.id;
         }
     });
 
-    bindDialog(segmentDialog, (fields, { mode, courseId, segmentId }) => {
+    bindDialog(segmentDialog, (fields, { mode, courseIds, segmentId }) => {
         const body = { title: fields.get("title"), notes: fields.get("notes") };
         if (mode === "edit") {
             body.sort = Number(fields.get("sort"));
             return apiFetch("/api/segments/" + segmentId, { method: "PATCH", body });
         }
-        body.course_id = Number(courseId);
+        const ids = courseIds.split(",").map(Number);
         body.segment_type_id = Number(fields.get("segment_type_id"));
         if (mode === "batch") {
+            body.course_ids = ids;
             body.count = Number(fields.get("count"));
+            return apiFetch("/api/segments/batch", { method: "POST", body });
         }
-        const path = mode === "batch" ? "/api/segments/batch" : "/api/segments";
-        return apiFetch(path, { method: "POST", body });
-    }, (result, { mode, courseId }) => {
+        body.course_id = ids[0];
+        return apiFetch("/api/segments", { method: "POST", body });
+    }, (result, { mode, courseIds }) => {
         if (mode === "batch") {
-            showToast("已新建 " + result.segments.length + " 个段。");
-        } else {
-            showToast(mode === "edit" ? "段已更新。" : "段已新增。");
+            resetSegmentSelection();
+            showToast("已为 " + courseIds.split(",").length + " 门课程新建 " + result.segments.length + " 个段。");
+            return;
         }
-        if (routeShowsCourse(courseId)) {
+        showToast(mode === "edit" ? "段已更新。" : "段已新增。");
+        if (routeShowsCourse(courseIds)) {
             loadSegments();
             loadTasks();
         }

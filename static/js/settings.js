@@ -8,6 +8,10 @@ const cosStatus = document.querySelector("#settings-cos-status");
 const inputs = [...(form?.querySelectorAll("input[name]") ?? [])];
 const save = form?.querySelector('button[type="submit"]');
 const errorMessage = form?.querySelector(".form-error");
+const holidayForm = document.querySelector("#settings-holidays");
+const holidayDates = document.querySelector("#settings-holiday-dates");
+const holidaySave = holidayForm?.querySelector('button[type="submit"]');
+const holidayError = holidayForm?.querySelector(".form-error");
 
 let initialSettings;
 let activeRequest;
@@ -33,6 +37,7 @@ function renderSettings({ settings, cos }) {
         }
     }
     form.hidden = false;
+    holidayForm.hidden = false;
     cosPanel.hidden = false;
 }
 
@@ -49,6 +54,7 @@ export async function showSettings() {
     status.hidden = false;
     retry.hidden = true;
     form.hidden = true;
+    holidayForm.hidden = true;
     cosPanel.hidden = true;
     errorMessage.hidden = true;
     await pendingSave;
@@ -69,6 +75,35 @@ export async function showSettings() {
 retry?.addEventListener("click", showSettings);
 form?.addEventListener("input", () => {
     save.disabled = !form.checkValidity() || !Object.keys(changedSettings()).length;
+});
+
+holidayForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (holidaySave.disabled) {
+        return;
+    }
+    holidayError.hidden = true;
+    const lines = holidayDates.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const dates = lines.map((line) => line.split(/\s*至\s*/));
+    if (dates.some((parts) => parts.length > 2)) {
+        holidayError.textContent = "每行填写一个日期，或用「至」连接开始和结束日期。";
+        holidayError.hidden = false;
+        return;
+    }
+    const ranges = dates.map(([from, to = from]) => ({ from, to }));
+    holidaySave.disabled = true;
+    holidayDates.disabled = true;
+    try {
+        const result = await apiFetch("/api/calendar/holidays", { method: "PUT", body: { ranges } });
+        holidayForm.reset();
+        showToast("已设置 " + result.count + " 天节日。");
+    } catch (error) {
+        holidayError.textContent = error.message;
+        holidayError.hidden = false;
+    } finally {
+        holidaySave.disabled = false;
+        holidayDates.disabled = false;
+    }
 });
 form?.addEventListener("submit", async (event) => {
     event.preventDefault();

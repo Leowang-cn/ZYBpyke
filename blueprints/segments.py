@@ -58,8 +58,8 @@ def _fields(allowed):
 
 def _create_fields(allowed):
     data = _fields(allowed)
-    if not all(_valid_id(data.get(key)) for key in ("course_id", "segment_type_id")):
-        raise BadRequest("请选择有效的课程和段类型")
+    if not _valid_id(data.get("segment_type_id")):
+        raise BadRequest("请选择有效的段类型")
     if "title" not in data:
         raise BadRequest("请填写段名称")
     data.setdefault("notes", "")
@@ -79,6 +79,8 @@ def list_segments():
 @admin_required
 def create():
     data = _create_fields(CREATE_FIELDS)
+    if not _valid_id(data.get("course_id")):
+        raise BadRequest("请选择有效的课程")
     data.setdefault("sort", None)
     segment = service.create_segment(**data, actor_id=current_member()["id"])
     return jsonify(segment=segment), 201
@@ -87,11 +89,27 @@ def create():
 @segments.post("/segments/batch")
 @admin_required
 def create_batch():
-    data = _create_fields((CREATE_FIELDS - {"sort"}) | {"count"})
+    data = _create_fields((CREATE_FIELDS - {"sort"}) | {"course_ids", "count"})
+    if "course_ids" in data:
+        course_ids = data.pop("course_ids")
+        if (
+            "course_id" in data or not isinstance(course_ids, list)
+            or not 2 <= len(course_ids) <= service.MAX_BATCH_SEGMENTS
+            or not all(_valid_id(value) for value in course_ids)
+            or len(set(course_ids)) != len(course_ids)
+        ):
+            raise BadRequest("请选择至少两门不同的有效课程")
+        data.setdefault("count", 1)
+    else:
+        course_id = data.pop("course_id", None)
+        if not _valid_id(course_id):
+            raise BadRequest("请选择有效的课程")
+        course_ids = [course_id]
+
     count = data.get("count")
-    if type(count) is not int or not 1 <= count <= 100:
-        raise BadRequest("批量建段数量须为 1 到 100 的整数")
-    records = service.create_segment_batch(**data, actor_id=current_member()["id"])
+    if type(count) is not int or count < 1 or count * len(course_ids) > service.MAX_BATCH_SEGMENTS:
+        raise BadRequest(f"每门课的建段数量须为正整数，单批最多创建 {service.MAX_BATCH_SEGMENTS} 个段")
+    records = service.create_segment_batch(course_ids=course_ids, **data, actor_id=current_member()["id"])
     return jsonify(segments=records), 201
 
 

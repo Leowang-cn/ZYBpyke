@@ -116,6 +116,42 @@ def test_global_calendar_change_retains_old_slices_and_marks_unassigned_tasks(se
         assert capacity_report(conn, date(2026, 12, 8), date(2026, 12, 8), 1)["days"][0]["load"] == 3
 
 
+def test_bulk_holidays_zero_capacity_and_skip_new_work(setup):
+    app, client, headers = setup
+    _resources(app)
+    assert _assign(client, headers, 1, room_id=1).status_code == 200
+    _schedule(client, headers, 1, f"{DAY} 09:00")
+    assert client.put("/api/calendar/resources/1", headers=headers, json={
+        "date": DAY, "hours": 8,
+    }).status_code == 200
+    assert client.put("/api/calendar/days", headers=headers, json={
+        "date": DAY, "hours": 7, "note": "保留的备注",
+    }).status_code == 200
+
+    endpoint = "/api/calendar/holidays"
+    ranges = [
+        {"from": DAY, "to": "2026-12-08"},
+        {"from": "2026-12-08", "to": "2026-12-08"},
+        {"from": "2026-12-10", "to": "2026-12-10"},
+    ]
+    reader = app.test_client()
+    assert reader.put(endpoint, headers=login(reader, "reader"), json={"ranges": ranges}).status_code == 403
+    assert client.put(endpoint, headers=headers, json={
+        "ranges": [*ranges, {"from": "2026-12-32", "to": "2026-12-32"}],
+    }).status_code == 400
+    assert _day(client, 1)["capacity"] == 7
+    for _ in range(2):
+        assert client.put(endpoint, headers=headers, json={"ranges": ranges}).json == {"count": 3}
+
+    calendar = client.get(f"/api/calendar/days?from={DAY}&to=2026-12-10").json
+    assert [day["hours"] for day in calendar["days"]] == [0, 0, 8, 0]
+    assert calendar["days"][0]["note"] == "保留的备注"
+    day = _day(client, 1)
+    assert (day["capacity"], day["needs_reschedule_task_ids"]) == (0, [1])
+    _schedule(client, headers, 1, f"{DAY} 09:00")
+    assert client.get("/api/tasks/1").json["task"]["plan_start_at"] == "2026-12-09 09:00"
+
+
 def test_calendar_settings_checks_permissions_and_window_order(setup):
     app, client, headers = setup
     _resources(app)

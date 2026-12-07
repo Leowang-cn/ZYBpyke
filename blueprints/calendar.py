@@ -16,6 +16,7 @@ from services.scheduling import DEFAULT_SETTINGS
 
 calendar = Blueprint("calendar", __name__, url_prefix="/api")
 SQLITE_MAX_INTEGER = 2**63 - 1
+MAX_HOLIDAY_DATES = 366
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 
 
@@ -80,6 +81,31 @@ def list_days():
 def set_day():
     service.update_day(*_day_change())
     return jsonify(ok=True)
+
+
+@calendar.put("/calendar/holidays")
+@admin_required
+def set_holidays():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.keys() != {"ranges"}:
+        raise BadRequest("请提交要设为节日的日期")
+    ranges = data["ranges"]
+    if not isinstance(ranges, list) or not 1 <= len(ranges) <= MAX_HOLIDAY_DATES:
+        raise BadRequest("请提交要设为节日的日期")
+    days = set()
+    for item in ranges:
+        if not isinstance(item, dict) or item.keys() != {"from", "to"}:
+            raise BadRequest("请提交节日的开始和结束日期")
+        first, last = _date(item["from"]).toordinal(), _date(item["to"]).toordinal()
+        if last < first:
+            raise BadRequest("结束日期须等于或晚于开始日期")
+        if last - first + 1 > MAX_HOLIDAY_DATES:
+            raise BadRequest(f"每次最多设置 {MAX_HOLIDAY_DATES} 天节日")
+        days.update(range(first, last + 1))
+        if len(days) > MAX_HOLIDAY_DATES:
+            raise BadRequest(f"每次最多设置 {MAX_HOLIDAY_DATES} 天节日")
+    service.set_holidays(date.fromordinal(day).isoformat() for day in sorted(days))
+    return jsonify(count=len(days))
 
 
 @calendar.get("/calendar/resources/<int:resource_id>")

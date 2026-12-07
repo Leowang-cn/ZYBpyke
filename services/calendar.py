@@ -95,3 +95,14 @@ def update_day(day, hours, note, resource_id=None):
                     """,
                     (resource_id, day, hours, note),
                 )
+
+
+def set_holidays(days):
+    with db.tx() as conn:
+        conn.executemany(
+            """
+            INSERT INTO day_capacity (date, hours, note) VALUES (?, 0, '节日')
+            ON CONFLICT (date) DO UPDATE SET hours = excluded.hours
+            """,
+            ((day,) for day in days),
+        )

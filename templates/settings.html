@@ -20,6 +20,18 @@
             <button class="primary-button" type="submit" disabled>保存设置</button>
         </div>
     </form>
+    <form id="settings-holidays" class="directory-card settings-card" aria-labelledby="settings-holidays-title" hidden>
+        <h2 id="settings-holidays-title">批量设置节日</h2>
+        <div class="field">
+            <label for="settings-holiday-dates">节日日期</label>
+            <textarea id="settings-holiday-dates" rows="4" aria-describedby="settings-holidays-help" placeholder="2027-01-01&#10;2027-02-05 至 2027-02-11" required></textarea>
+        </div>
+        <p id="settings-holidays-help" class="settings-help">每行填写一个日期，连续日期用「至」连接首尾。节日的工作容量为 0，排期会跳过这些日期。已排在节日的未完成任务会标记为待重排。</p>
+        <div class="settings-actions">
+            <p class="form-error" role="alert" hidden></p>
+            <button class="primary-button" type="submit">设置节日</button>
+        </div>
+    </form>
     <section id="settings-cos" class="directory-card settings-card" aria-labelledby="settings-cos-title" hidden>
         <h2 id="settings-cos-title">COS 参数检查</h2>
         <p id="settings-cos-status" role="status"></p>

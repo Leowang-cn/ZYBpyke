@@ -137,3 +137,65 @@ def test_segment_batch_rolls_back_then_exposes_unscheduled_tasks(setup):
         ("录制", "pending", "摄像"), ("录制", "pending", "摄像"),
     ]
     assert client.get(f"/api/workflows/{workflow_id}").json["workflow"]["locked"] is True
+
+
+def test_segment_batch_across_courses_validates_then_creates_atomically(setup):
+    app, client, headers = setup
+    first_course = make_course(client, headers)
+    second_course = make_course(client, headers)
+    other_course = client.post("/api/courses", headers=headers, json={
+        "subject_id": 2, "title": "英语课", "launch_date": "2026-12-20",
+    }).json["course"]["id"]
+    workflow = client.post("/api/workflows", headers=headers, json={"name": "录制流程"})
+    workflow_id = workflow.json["workflow"]["id"]
+    assert client.post(f"/api/workflows/{workflow_id}/steps", headers=headers, json={
+        "name": "录制", "primary_skill_id": 1, "duration_hours": 3,
+    }).status_code == 201
+    segment_type = client.post("/api/segment-types", headers=headers, json={
+        "subject_id": 1, "name": "站播", "workflow_id": workflow_id,
+    }).json["segment_type"]["id"]
+    url = "/api/segments/batch"
+    payload = {
+        "course_ids": [second_course, first_course], "segment_type_id": segment_type,
+        "title": "站播段", "notes": "准备录制", "count": 2,
+    }
+
+    for changes, status in (
+        ({"course_ids": [first_course]}, 400),
+        ({"course_ids": [first_course, first_course]}, 400),
+        ({"course_id": first_course}, 400),
+        ({"course_ids": [first_course, other_course]}, 400),
+        ({"course_ids": [first_course, other_course + 1]}, 404),
+        ({"count": 51}, 400),
+    ):
+        assert client.post(url, headers=headers, json=payload | changes).status_code == status
+    member = app.test_client()
+    login = member.post("/api/login", json={"username": "reader", "password": "local-course-test"})
+    member_headers = {"X-CSRF-Token": login.json["csrf_token"]}
+    assert member.post(url, headers=member_headers, json=payload).status_code == 403
+
+    with app.app_context(), db.tx() as conn:
+        conn.execute(f"""
+            CREATE TRIGGER fail_multi_course_batch BEFORE INSERT ON segment
+            WHEN NEW.course_id = {first_course}
+            BEGIN SELECT RAISE(ABORT, 'test rollback'); END
+        """)
+    with pytest.raises(sqlite3.IntegrityError, match="test rollback"):
+        client.post(url, headers=headers, json=payload)
+    assert client.get("/api/segments").json["segments"] == []
+    assert client.get(f"/api/workflows/{workflow_id}").json["workflow"]["locked"] is False
+    with app.app_context(), db.tx() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM task").fetchone()[0] == 0
+        conn.execute("DROP TRIGGER fail_multi_course_batch")
+
+    created = client.post(url, headers=headers, json=payload)
+    assert created.status_code == 201
+    assert [(row["course_id"], row["title"], row["sort"], row["notes"])
+            for row in created.json["segments"]] == [
+        (course_id, f"站播段 {index + 1}", index, "准备录制")
+        for course_id in (second_course, first_course) for index in range(2)
+    ]
+    for course_id in (first_course, second_course):
+        tasks = client.get(f"/api/tasks?course_id={course_id}&unscheduled=1").json["tasks"]
+        assert [(task["name"], task["status"]) for task in tasks] == [("录制", "pending")] * 2
+    assert client.get(f"/api/workflows/{workflow_id}").json["workflow"]["locked"] is True
