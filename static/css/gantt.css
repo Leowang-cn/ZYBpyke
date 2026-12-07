@@ -1,14 +1,28 @@
 .gantt-toolbar {
     justify-content: flex-start;
     align-items: end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }
 
-.gantt-course-picker {
-    min-width: min(15rem, 100%);
+.gantt-filter {
+    min-width: min(14rem, 100%);
+    flex: 1 1 14rem;
+}
+
+.gantt-scale-picker {
+    min-width: 7rem;
+}
+
+.gantt-selection-status {
+    color: var(--muted);
+    font-size: 0.88rem;
+    align-self: center;
 }
 
 .gantt-timeline {
-    height: clamp(24rem, 56vh, 43rem);
+    min-height: 26rem;
+    height: auto;
     border-top: 1px solid var(--border);
     border-radius: 0 0 0.85rem 0.85rem;
     overflow: hidden;
@@ -63,36 +77,9 @@
     vertical-align: middle;
 }
 
-#gantt-timeline .gantt-drop-zone .gantt_task_bg {
-    outline: 2px dashed var(--accent);
-    outline-offset: -3px;
-}
-
-.gantt-unscheduled-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
+#gantt-timeline [data-gantt-select] {
+    width: 1rem;
+    height: 1rem;
     margin: 0;
-    padding: 0 1.15rem 1.15rem;
-    list-style: none;
-}
-
-.gantt-unscheduled-list .text-button {
-    border: 1px solid var(--border);
-}
-
-.gantt-unscheduled-list [draggable="true"] {
-    cursor: grab;
-}
-
-.gantt-batch-choices {
-    display: grid;
-    gap: 0.25rem;
-    max-height: 11rem;
-    overflow-y: auto;
-}
-
-#gantt-batch-fields {
-    display: grid;
-    gap: 0.75rem;
+    accent-color: var(--accent);
 }

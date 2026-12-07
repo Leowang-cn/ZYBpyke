@@ -2,11 +2,19 @@
 <div id="gantt-directory" class="directory" data-can-schedule="{{ 'true' if gantt_admin else 'false' }}" hidden>
     <section class="directory-card" aria-label="课程排期">
         <header class="directory-heading gantt-toolbar">
-            <div class="field gantt-course-picker">
+            <div class="field gantt-filter">
                 <label for="gantt-course">课程</label>
-                <select id="gantt-course" disabled><option value="">选择课程</option></select>
+                <select id="gantt-course" disabled><option value="">全部课程</option></select>
             </div>
-            <div class="field">
+            <div class="field gantt-filter">
+                <label for="gantt-segment">段</label>
+                <select id="gantt-segment" disabled><option value="">全部段</option></select>
+            </div>
+            <div class="field gantt-filter">
+                <label for="gantt-step">环节</label>
+                <select id="gantt-step" disabled><option value="">全部环节</option></select>
+            </div>
+            <div class="field gantt-scale-picker">
                 <label for="gantt-scale">时间刻度</label>
                 <select id="gantt-scale">
                     <option value="day">天</option>
@@ -14,17 +22,13 @@
                 </select>
             </div>
             {% if gantt_admin %}
-                <button id="gantt-batch" class="primary-button" type="button" disabled>同环节批量排期</button>
+                <button id="gantt-batch" class="primary-button" type="button" disabled>批量排期</button>
+                <span id="gantt-selection-status" class="gantt-selection-status" role="status"></span>
+                <button id="gantt-clear-selection" class="text-button" type="button" disabled>清空选择</button>
             {% endif %}
         </header>
         <p id="gantt-status" class="directory-status" role="status"></p>
         <div id="gantt-timeline" class="gantt-timeline" aria-label="课程甘特图" hidden></div>
-    </section>
-    <section id="gantt-unscheduled" class="directory-card" aria-labelledby="gantt-unscheduled-title" hidden>
-        <header class="directory-heading">
-            <h2 id="gantt-unscheduled-title">未排期任务</h2>
-        </header>
-        <ul id="gantt-unscheduled-list" class="gantt-unscheduled-list"></ul>
     </section>
 </div>
 {% if gantt_admin %}
@@ -32,17 +36,6 @@
         <form>
             <h2 id="gantt-schedule-title">设置排期</h2>
             <p id="gantt-schedule-target"></p>
-            <div id="gantt-batch-fields" hidden>
-                <div class="field">
-                    <label for="gantt-batch-step">环节</label>
-                    <select id="gantt-batch-step"></select>
-                </div>
-                <fieldset>
-                    <legend>按排期顺序选择段</legend>
-                    <p id="gantt-batch-status" role="status" hidden></p>
-                    <div id="gantt-batch-choices" class="gantt-batch-choices"></div>
-                </fieldset>
-            </div>
             <div id="gantt-start-fields" class="edit-fields">
                 <div class="field">
                     <label for="gantt-start-date">开始日期</label>

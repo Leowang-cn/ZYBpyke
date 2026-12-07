@@ -4,26 +4,30 @@ import { openTaskDetail, taskWarnings } from "./task-detail.js";
 const directory = document.querySelector("#gantt-directory");
 const timeline = document.querySelector("#gantt-timeline");
 const courseSelect = document.querySelector("#gantt-course");
+const segmentSelect = document.querySelector("#gantt-segment");
+const stepSelect = document.querySelector("#gantt-step");
 const scaleSelect = document.querySelector("#gantt-scale");
 const batchButton = document.querySelector("#gantt-batch");
+const selectionStatus = document.querySelector("#gantt-selection-status");
+const clearSelectionButton = document.querySelector("#gantt-clear-selection");
 const status = document.querySelector("#gantt-status");
-const unscheduledPanel = document.querySelector("#gantt-unscheduled");
-const unscheduledList = document.querySelector("#gantt-unscheduled-list");
 const dialog = document.querySelector("#gantt-schedule-dialog");
 const canSchedule = directory.dataset.canSchedule === "true";
 const gantt = window.dhtmlxgantt?.gantt;
 
-let selectedCourse;
-let courseData;
+let selectedCourse = "";
+let selectedSegment = "";
+let selectedStep = "";
+let allData;
 let activeRequest;
 let initialized = false;
-let launchMarker;
-let draggedTaskId;
+let launchMarkers = [];
+const selectedTaskIds = new Set();
 
 function escapeHtml(value) {
     const node = document.createElement("span");
     node.textContent = value;
-    return node.innerHTML;
+    return node.innerHTML.replace(/"/g, "&quot;");
 }
 
 function parseWallTime(value) {
@@ -104,14 +108,52 @@ function renderGridActions(row) {
     return detailButton + scheduleButton + (row.scheduleKind === "task" ? durationButton : "");
 }
 
+function renderSelection(row) {
+    if (!canSchedule || !row.task || row.task.is_temp) {
+        return "";
+    }
+    const checked = selectedTaskIds.has(row.task.id) ? " checked" : "";
+    return '<input type="checkbox" data-gantt-select="' + row.task.id + '" aria-label="选择环节 ' +
+        escapeHtml(row.task.course_title + " · " + row.task.segment_title + " · " + row.task.name) + '"' + checked + ">";
+}
+
+function selectedTasks() {
+    if (!allData) {
+        return [];
+    }
+    const selected = new Map(allData.tasks.map((task) => [task.id, task]));
+    return Array.from(selectedTaskIds, (id) => selected.get(id))
+        .filter((task) => task && !task.is_temp);
+}
+
+function updateBatchSelection() {
+    if (!batchButton) {
+        return;
+    }
+    const tasks = selectedTasks();
+    clearSelectionButton.disabled = tasks.length === 0;
+    const sameStep = tasks.length > 0 && tasks.every((task) => task.step_id === tasks[0].step_id);
+    const differentSegments = new Set(tasks.map((task) => task.segment_id)).size === tasks.length;
+    batchButton.disabled = tasks.length < 2 || !sameStep || !differentSegments;
+    if (!tasks.length) {
+        selectionStatus.textContent = "勾选至少两个同环节任务。";
+    } else if (!sameStep) {
+        selectionStatus.textContent = "已选 " + tasks.length + " 个环节，请选择相同工作流的环节。";
+    } else if (!differentSegments) {
+        selectionStatus.textContent = "已选环节中有同一段的重复环节，请调整选择。";
+    } else {
+        selectionStatus.textContent = "已选 " + tasks.length + " 个环节（跨筛选保留）。";
+    }
+}
+
 function scheduleOptions(row) {
     if (row.scheduleKind === "task") {
         const task = row.task;
         return { task, title: task.segment_title + " · " + task.name, start: task.plan_start_at };
     }
 
-    const segment = courseData.segments.find((item) => item.id === row.recordId);
-    const first = courseData.tasks.find((item) => item.segment_id === segment.id && !item.is_temp);
+    const segment = allData.segments.find((item) => item.id === row.recordId);
+    const first = allData.tasks.find((item) => item.segment_id === segment.id && !item.is_temp);
     return { segment, title: segment.title + " · 段内顺延", start: first?.plan_start_at };
 }
 
@@ -135,6 +177,7 @@ function ensureTimeline() {
     gantt.plugins({ marker: true, tooltip: true });
     Object.assign(gantt.config, {
         readonly: !canSchedule,
+        autosize: "y",
         drag_progress: false,
         drag_resize: false,
         drag_links: false,
@@ -149,6 +192,7 @@ function ensureTimeline() {
         row_height: 34,
         grid_width: canSchedule ? 360 : 280,
         columns: [
+            ...(canSchedule ? [{ name: "selection", label: "", width: 38, align: "center", template: renderSelection }] : []),
             { name: "text", label: "课程 / 段 / 环节", tree: true, width: "*", template: (row) => escapeHtml(row.text) },
             { name: "actions", label: "操作", width: canSchedule ? 132 : 50, align: "center", template: renderGridActions },
         ],
@@ -191,10 +235,13 @@ function ensureTimeline() {
     }
     gantt.attachEvent("onTaskClick", (id, event) => {
         const row = gantt.getTask(id);
+        if (event.target.closest("[data-gantt-select]")) {
+            return false;
+        }
         if (event.target.closest("[data-gantt-detail]")) {
             openTaskDetail(row.task.id, () => {
                 if (!directory.hidden) {
-                    selectCourse(selectedCourse);
+                    showGantt();
                 }
             });
             return false;
@@ -221,22 +268,35 @@ function ensureTimeline() {
 }
 
 function timelineDates(data) {
-    const dates = data.tasks.filter((task) => task.plan_start_at && task.plan_end_at)
-        .flatMap((task) => [parseWallTime(task.plan_start_at), parseWallTime(task.plan_end_at)]);
-    if (!dates.length) {
-        dates.push(parseWallTime(defaultStart()));
+    let earliest = Infinity;
+    let latest = -Infinity;
+    for (const task of data.tasks) {
+        if (!task.plan_start_at || !task.plan_end_at) {
+            continue;
+        }
+        earliest = Math.min(earliest, parseWallTime(task.plan_start_at).getTime());
+        latest = Math.max(latest, parseWallTime(task.plan_end_at).getTime());
     }
-    const launchDate = data.course.launch_date && parseWallTime(data.course.launch_date + " 00:00");
-    if (launchDate) {
-        dates.push(launchDate);
+    for (const course of data.courses) {
+        if (!course.launch_date) {
+            continue;
+        }
+        const launchDate = parseWallTime(course.launch_date + " 00:00").getTime();
+        earliest = Math.min(earliest, launchDate);
+        latest = Math.max(latest, launchDate);
     }
-    const first = new Date(Math.min(...dates));
-    const last = new Date(Math.max(...dates));
+    if (!Number.isFinite(earliest)) {
+        const start = parseWallTime(defaultStart()).getTime();
+        earliest = start;
+        latest = start;
+    }
+    const first = new Date(earliest);
+    const last = new Date(latest);
     first.setHours(0, 0, 0, 0);
     last.setHours(0, 0, 0, 0);
     first.setDate(first.getDate() - 2);
     last.setDate(last.getDate() + 8);
-    return { first, last, launchDate };
+    return { first, last };
 }
 
 function renderTimeline(data, focusStart) {
@@ -244,55 +304,60 @@ function renderTimeline(data, focusStart) {
     ensureTimeline();
     const scroll = gantt.getScrollState();
     gantt.clearAll();
-    const { course, segments, tasks } = data;
-    const courseId = "course-" + course.id;
-    const rows = [
-        { id: courseId, text: course.title, type: gantt.config.types.project, open: true, readonly: true },
-        ...segments.map((segment) => ({
-            id: "segment-" + segment.id,
-            parent: courseId,
-            text: segment.title,
-            type: gantt.config.types.project,
+    const courseRows = data.courses.map((course) => ({
+        id: "course-" + course.id,
+        text: course.subject_name + " · " + course.title,
+        type: gantt.config.types.project,
+        open: true,
+        readonly: true,
+    }));
+    const segmentRows = data.segments.map((segment) => ({
+        id: "segment-" + segment.id,
+        parent: "course-" + segment.course_id,
+        text: segment.title,
+        type: gantt.config.types.project,
+        open: true,
+        readonly: true,
+        scheduleKind: "segment",
+        recordId: segment.id,
+    }));
+    const taskRows = data.tasks.map((task) => {
+        const isScheduled = Boolean(task.plan_start_at && task.plan_end_at);
+        return {
+            id: chartTaskId(task),
+            parent: task.is_temp ? "task-" + task.parent_id : "segment-" + task.segment_id,
+            text: task.name,
             open: true,
-            readonly: true,
-            scheduleKind: "segment",
-            recordId: segment.id,
-        })),
-        ...tasks.map((task) => {
-            const isScheduled = Boolean(task.plan_start_at && task.plan_end_at);
-            return {
-                id: chartTaskId(task),
-                parent: task.is_temp ? "task-" + task.parent_id : "segment-" + task.segment_id,
-                text: task.name,
-                open: true,
-                readonly: task.is_temp,
-                scheduleKind: task.is_temp ? undefined : "task",
-                recordId: task.id,
-                task,
-                unscheduled: !isScheduled,
-                start_date: isScheduled ? parseWallTime(task.plan_start_at) : undefined,
-                end_date: isScheduled ? parseWallTime(task.plan_end_at) : undefined,
-                scheduleLabel: isScheduled ? taskLabel(task) : "",
-            };
-        }),
-    ];
+            readonly: task.is_temp,
+            scheduleKind: task.is_temp ? undefined : "task",
+            recordId: task.id,
+            task,
+            unscheduled: !isScheduled,
+            start_date: isScheduled ? parseWallTime(task.plan_start_at) : undefined,
+            end_date: isScheduled ? parseWallTime(task.plan_end_at) : undefined,
+            scheduleLabel: isScheduled ? taskLabel(task) : "",
+        };
+    });
+    const rows = [...courseRows, ...segmentRows, ...taskRows];
 
-    const { first, last, launchDate } = timelineDates(data);
+    const { first, last } = timelineDates(data);
+    timeline.style.height = Math.max(420, rows.length * 34 + gantt.config.scale_height + 8) + "px";
     gantt.config.start_date = first;
     gantt.config.end_date = last;
-    if (launchMarker) {
-        gantt.deleteMarker(launchMarker);
-        launchMarker = undefined;
+    for (const marker of launchMarkers) {
+        gantt.deleteMarker(marker);
     }
-    if (launchDate) {
-        launchMarker = gantt.addMarker({
-            start_date: launchDate,
+    launchMarkers = [];
+    for (const course of data.courses.filter((item) => item.launch_date)) {
+        launchMarkers.push(gantt.addMarker({
+            start_date: parseWallTime(course.launch_date + " 00:00"),
             css: "gantt-launch",
             text: "上架日",
-            title: "目标上架日 " + course.launch_date,
-        });
+            title: course.subject_name + " · " + course.title + "，目标上架日 " + course.launch_date,
+        }));
     }
     gantt.parse({ data: rows });
+    gantt.setSizes();
     if (focusStart) {
         gantt.showDate(parseWallTime(focusStart));
     } else {
@@ -300,167 +365,186 @@ function renderTimeline(data, focusStart) {
     }
 }
 
-function renderUnscheduled(tasks) {
-    unscheduledList.replaceChildren();
-    for (const task of tasks) {
-        if (task.plan_start_at && task.plan_end_at) {
-            continue;
+function populateFilters() {
+    const coursesById = new Map(allData.courses.map((course) => [course.id, course]));
+    courseSelect.replaceChildren(new Option("全部课程", ""));
+    for (const course of allData.courses) {
+        courseSelect.add(new Option(course.subject_name + " · " + course.title, String(course.id)));
+    }
+    segmentSelect.replaceChildren(new Option("全部段", ""));
+    for (const segment of allData.segments) {
+        const course = coursesById.get(segment.course_id);
+        segmentSelect.add(new Option(
+            course.subject_name + " · " + course.title + " · " + segment.title,
+            String(segment.id),
+        ));
+    }
+
+    const steps = new Map();
+    for (const task of allData.tasks) {
+        if (!steps.has(task.step_id)) {
+            steps.set(task.step_id, task.name);
         }
-        const item = document.createElement("li");
-        const label = task.segment_title + " · " + task.name;
-        if (canSchedule && !task.is_temp) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = "text-button";
-            button.draggable = true;
-            button.textContent = label;
-            button.addEventListener("click", () => openSchedule({ task, title: label }));
-            button.addEventListener("dragstart", (event) => {
-                draggedTaskId = task.id;
-                event.dataTransfer.setData("text/plain", String(task.id));
-                event.dataTransfer.effectAllowed = "move";
-                timeline.querySelector(".gantt_task")?.classList.add("gantt-drop-zone");
-            });
-            button.addEventListener("dragend", clearDrop);
-            item.append(button);
-        } else {
-            item.textContent = label;
+    }
+    const nameCounts = new Map();
+    for (const name of steps.values()) {
+        nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+    }
+    stepSelect.replaceChildren(new Option("全部环节", ""));
+    for (const [id, name] of steps) {
+        const label = nameCounts.get(name) > 1 ? name + " · 环节 " + id : name;
+        stepSelect.add(new Option(label, String(id)));
+    }
+
+    courseSelect.value = allData.courses.some((course) => String(course.id) === selectedCourse) ? selectedCourse : "";
+    segmentSelect.value = allData.segments.some((segment) => String(segment.id) === selectedSegment) ? selectedSegment : "";
+    stepSelect.value = steps.has(Number(selectedStep)) ? selectedStep : "";
+    selectedCourse = courseSelect.value;
+    selectedSegment = segmentSelect.value;
+    selectedStep = stepSelect.value;
+    courseSelect.disabled = false;
+    segmentSelect.disabled = false;
+    stepSelect.disabled = false;
+    const taskIds = new Set(allData.tasks.map((task) => task.id));
+    for (const id of selectedTaskIds) {
+        if (!taskIds.has(id)) {
+            selectedTaskIds.delete(id);
         }
-        unscheduledList.append(item);
     }
-    unscheduledPanel.hidden = unscheduledList.childElementCount === 0;
+    updateBatchSelection();
 }
 
-function clearDrop() {
-    draggedTaskId = undefined;
-    timeline.querySelector(".gantt_task")?.classList.remove("gantt-drop-zone");
+function filteredData() {
+    let courses = selectedCourse
+        ? allData.courses.filter((course) => String(course.id) === selectedCourse)
+        : allData.courses;
+    let segments = allData.segments.filter((segment) =>
+        (!selectedCourse || String(segment.course_id) === selectedCourse) &&
+        (!selectedSegment || String(segment.id) === selectedSegment)
+    );
+    let tasks = allData.tasks.filter((task) =>
+        (!selectedCourse || String(task.course_id) === selectedCourse) &&
+        (!selectedSegment || String(task.segment_id) === selectedSegment) &&
+        (!selectedStep || String(task.step_id) === selectedStep)
+    );
+
+    if (selectedStep || selectedSegment) {
+        const matchingSegments = new Set(tasks.map((task) => task.segment_id));
+        segments = segments.filter((segment) =>
+            (!selectedStep || matchingSegments.has(segment.id)) &&
+            (!selectedSegment || String(segment.id) === selectedSegment)
+        );
+        if (!selectedCourse) {
+            const matchingCourses = new Set(segments.map((segment) => segment.course_id));
+            courses = courses.filter((course) => matchingCourses.has(course.id));
+        }
+    }
+    return { courses, segments, tasks };
 }
 
-function allowDrop(event) {
-    return draggedTaskId !== undefined && event.target.closest(".gantt_task");
+function renderFilteredTimeline(focusStart) {
+    if (!allData) {
+        return;
+    }
+    renderTimeline(filteredData(), focusStart);
+    status.hidden = true;
 }
 
-timeline.addEventListener("dragover", (event) => {
-    if (allowDrop(event)) {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-    }
-});
-
-timeline.addEventListener("drop", (event) => {
-    const viewport = allowDrop(event);
-    if (!viewport) {
-        return;
-    }
-    event.preventDefault();
-    const task = courseData.tasks.find((item) => item.id === draggedTaskId);
-    clearDrop();
-    if (!task) {
-        return;
-    }
-
-    const x = event.clientX - viewport.getBoundingClientRect().left + gantt.getScrollState().x;
-    const date = gantt.dateFromPos(x);
-    if (!date) {
-        return;
-    }
-    date.setMinutes(0, 0, 0);
-    openSchedule({
-        task,
-        title: task.segment_title + " · " + task.name,
-        start: datePart(date) + " " + timePart(date),
-    });
-});
-
-async function selectCourse(id, focusStart) {
-    selectedCourse = id;
-    courseData = undefined;
+export async function showGantt(focusStart) {
     const request = Symbol();
     activeRequest = request;
     timeline.hidden = true;
-    unscheduledPanel.hidden = true;
-    if (batchButton) {
-        batchButton.disabled = true;
-    }
-    if (!id) {
-        showStatus("请选择课程。");
-        return;
-    }
-
-    showStatus("正在加载排期…");
-    try {
-        const [{ course }, segments, tasks] = await Promise.all([
-            apiFetch("/api/courses/" + id),
-            getAll("/api/segments", "segments", { course_id: id }),
-            getAll("/api/tasks", "tasks", { course_id: id }),
-        ]);
-        if (activeRequest !== request) {
-            return;
-        }
-        courseData = { course, segments, tasks };
-        renderTimeline(courseData, focusStart);
-        renderUnscheduled(tasks);
-        status.hidden = true;
-        if (batchButton) {
-            batchButton.disabled = !tasks.some((task) => !task.is_temp);
-        }
-    } catch (error) {
-        if (activeRequest === request) {
-            showStatus(error.message, () => selectCourse(id, focusStart));
-        }
-    }
-}
-
-export async function showGantt() {
-    const request = Symbol();
-    activeRequest = request;
-    timeline.hidden = true;
-    unscheduledPanel.hidden = true;
     courseSelect.disabled = true;
+    segmentSelect.disabled = true;
+    stepSelect.disabled = true;
     if (batchButton) {
         batchButton.disabled = true;
     }
     showStatus("正在加载课程…");
     try {
-        const courses = await getAll("/api/courses", "courses");
+        const [courses, segments, tasks] = await Promise.all([
+            getAll("/api/courses", "courses"),
+            getAll("/api/segments", "segments"),
+            getAll("/api/tasks", "tasks"),
+        ]);
         if (activeRequest !== request) {
             return;
         }
-        courseSelect.replaceChildren(new Option("选择课程", ""));
-        for (const course of courses) {
-            courseSelect.add(new Option(course.subject_name + " · " + course.title, String(course.id)));
-        }
+        allData = { courses, segments, tasks };
+        populateFilters();
         if (!courses.length) {
+            timeline.hidden = true;
             showStatus("暂无课程。");
             return;
         }
-        courseSelect.disabled = false;
-        const course = courses.find((item) => item.id === selectedCourse) || courses[0];
-        courseSelect.value = String(course.id);
-        await selectCourse(course.id);
+        renderFilteredTimeline(focusStart);
     } catch (error) {
         if (activeRequest === request) {
-            showStatus(error.message, showGantt);
+            showStatus(error.message, () => showGantt());
         }
     }
 }
 
-courseSelect.addEventListener("change", () => selectCourse(Number(courseSelect.value)));
+courseSelect.addEventListener("change", () => {
+    selectedCourse = courseSelect.value;
+    if (selectedCourse && selectedSegment && !allData.segments.some((segment) =>
+        String(segment.id) === selectedSegment && String(segment.course_id) === selectedCourse
+    )) {
+        selectedSegment = "";
+        segmentSelect.value = "";
+    }
+    renderFilteredTimeline();
+});
+segmentSelect.addEventListener("change", () => {
+    selectedSegment = segmentSelect.value;
+    if (selectedSegment) {
+        const segment = allData.segments.find((item) => String(item.id) === selectedSegment);
+        selectedCourse = String(segment.course_id);
+        courseSelect.value = selectedCourse;
+    }
+    renderFilteredTimeline();
+});
+stepSelect.addEventListener("change", () => {
+    selectedStep = stepSelect.value;
+    renderFilteredTimeline();
+});
+timeline.addEventListener("change", (event) => {
+    const checkbox = event.target.closest("[data-gantt-select]");
+    if (!checkbox) {
+        return;
+    }
+    const id = Number(checkbox.dataset.ganttSelect);
+    if (checkbox.checked) {
+        selectedTaskIds.add(id);
+    } else {
+        selectedTaskIds.delete(id);
+    }
+    updateBatchSelection();
+});
+if (clearSelectionButton) {
+    clearSelectionButton.addEventListener("click", () => {
+        selectedTaskIds.clear();
+        if (initialized) {
+            gantt.render();
+        }
+        updateBatchSelection();
+    });
+}
 scaleSelect.addEventListener("change", () => {
-    if (!courseData || !initialized) {
+    if (!allData || !initialized) {
         return;
     }
     const date = gantt.dateFromPos(gantt.getScrollState().x);
     applyScale(scaleSelect.value);
+    timeline.style.height = Math.max(420, gantt.getTaskCount() * 34 + gantt.config.scale_height + 8) + "px";
     gantt.render();
+    gantt.setSizes();
     if (date) {
         gantt.showDate(date);
     }
 });
 
 let schedule;
-let batchRequest;
-let orderedTaskIds = [];
 
 function openSchedule(options) {
     if (dialog.open) {
@@ -470,96 +554,20 @@ function openSchedule(options) {
     const form = dialog.querySelector("form");
     form.reset();
     form.querySelector(".form-error").hidden = true;
-    const title = options.editDuration ? "调整理论用时" : options.batch ? "同环节批量排期" : "设置排期";
+    const title = options.editDuration ? "调整理论用时" : options.batch ? "批量排期" : "设置排期";
     document.querySelector("#gantt-schedule-title").textContent = title;
     document.querySelector("#gantt-schedule-target").textContent = options.title || "";
     document.querySelector("#gantt-schedule-target").hidden = !options.title;
-    document.querySelector("#gantt-batch-fields").hidden = !options.batch;
     document.querySelector("#gantt-start-fields").hidden = Boolean(options.editDuration);
     document.querySelector("#gantt-duration-field").hidden = !options.editDuration;
     form.elements.date.disabled = Boolean(options.editDuration);
     form.elements.time.disabled = Boolean(options.editDuration);
     form.elements.duration_hours.disabled = !options.editDuration;
     form.elements.duration_hours.value = options.editDuration ? options.task.duration_hours : "";
-    if (options.batch) {
-        initializeBatch();
-    }
     const [date, time] = (options.start || defaultStart()).split(" ");
     form.elements.date.value = date;
     form.elements.time.value = time.slice(0, 2) + ":00";
     dialog.showModal();
-}
-
-async function updateBatchChoices() {
-    const stepId = Number(document.querySelector("#gantt-batch-step").value);
-    const choices = document.querySelector("#gantt-batch-choices");
-    const status = document.querySelector("#gantt-batch-status");
-    const request = Symbol();
-    batchRequest = request;
-    choices.replaceChildren();
-    orderedTaskIds = [];
-    status.hidden = false;
-    status.textContent = "正在加载同一环节的段…";
-
-    let candidates;
-    try {
-        candidates = await getAll("/api/tasks", "tasks", { step_id: stepId });
-    } catch (error) {
-        if (batchRequest === request) {
-            status.textContent = error.message + " ";
-            const retry = document.createElement("button");
-            retry.className = "text-button";
-            retry.type = "button";
-            retry.textContent = "重试";
-            retry.addEventListener("click", updateBatchChoices);
-            status.append(retry);
-        }
-        return;
-    }
-    if (batchRequest !== request || !dialog.open) {
-        return;
-    }
-
-    status.hidden = true;
-    for (const task of candidates.filter((item) => !item.is_temp)) {
-        const label = document.createElement("label");
-        label.className = "check-field";
-        const check = document.createElement("input");
-        check.type = "checkbox";
-        check.value = task.id;
-        const sequence = document.createElement("span");
-        check.addEventListener("change", () => {
-            orderedTaskIds = orderedTaskIds.filter((id) => id !== task.id);
-            if (check.checked) {
-                orderedTaskIds.push(task.id);
-            }
-            for (const choice of choices.children) {
-                const index = orderedTaskIds.indexOf(Number(choice.querySelector("input").value));
-                choice.querySelector("[data-sequence]").textContent = index < 0 ? "" : (index + 1) + " · ";
-            }
-        });
-        sequence.dataset.sequence = "";
-        sequence.setAttribute("aria-hidden", "true");
-        const description = task.course_id === selectedCourse
-            ? task.segment_title
-            : task.course_title + " · " + task.segment_title;
-        label.append(check, sequence, description);
-        choices.append(label);
-    }
-}
-
-function initializeBatch() {
-    const groups = new Map();
-    for (const task of courseData.tasks) {
-        if (!task.is_temp && !groups.has(task.step_id)) {
-            groups.set(task.step_id, task);
-        }
-    }
-    const steps = document.querySelector("#gantt-batch-step");
-    steps.replaceChildren(...Array.from(groups.values(), (task) =>
-        new Option(task.name + " · " + task.segment_title, String(task.step_id))
-    ));
-    updateBatchChoices();
 }
 
 if (canSchedule) {
@@ -568,10 +576,19 @@ if (canSchedule) {
     const save = form.querySelector('[type="submit"]');
     const cancel = form.querySelector("[data-cancel]");
 
-    batchButton.addEventListener("click", () => openSchedule({ batch: true }));
-    document.querySelector("#gantt-batch-step").addEventListener("change", updateBatchChoices);
+    batchButton.addEventListener("click", () => {
+        const tasks = selectedTasks();
+        const sameStep = tasks.length >= 2 && tasks.every((task) => task.step_id === tasks[0].step_id);
+        const differentSegments = new Set(tasks.map((task) => task.segment_id)).size === tasks.length;
+        if (sameStep && differentSegments) {
+            openSchedule({
+                batch: true,
+                taskIds: tasks.map((task) => task.id),
+                title: tasks.length + " 个“" + tasks[0].name + "”环节，按勾选顺序连续排期",
+            });
+        }
+    });
     cancel.addEventListener("click", () => dialog.close());
-    dialog.addEventListener("close", () => { batchRequest = undefined; });
     dialog.addEventListener("cancel", (event) => {
         if (save.disabled) {
             event.preventDefault();
@@ -581,15 +598,13 @@ if (canSchedule) {
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
         errorMessage.hidden = true;
-        if (schedule.batch && !orderedTaskIds.length) {
+        if (schedule.batch && schedule.taskIds.length < 2) {
             errorMessage.textContent = "请选择要排期的段。";
             errorMessage.hidden = false;
             return;
         }
         save.disabled = true;
         cancel.disabled = true;
-        const courseId = selectedCourse;
-        const courseTaskIds = new Set(courseData.tasks.map((task) => task.id));
         const start = form.elements.date.value + " " + form.elements.time.value;
         let body = { start };
         let path;
@@ -600,7 +615,7 @@ if (canSchedule) {
             body = { duration_hours: Number(form.elements.duration_hours.value) };
         } else if (schedule.batch) {
             path = "/api/tasks/batch/schedule";
-            body.task_ids = orderedTaskIds;
+            body.task_ids = schedule.taskIds;
         } else if (schedule.segment) {
             path = "/api/schedule/segment";
             body.segment_id = schedule.segment.id;
@@ -613,12 +628,8 @@ if (canSchedule) {
             const result = await apiFetch(path, { method, body });
             dialog.close();
             showToast(schedule.editDuration ? "理论用时已保存。" : "排期已保存。");
-            if (selectedCourse === courseId) {
-                const focusStart = schedule.editDuration
-                    ? result.task?.plan_start_at
-                    : result.tasks?.find((task) => courseTaskIds.has(task.id))?.plan_start_at;
-                await selectCourse(courseId, focusStart);
-            }
+            const focusStart = schedule.editDuration ? result.task?.plan_start_at : result.tasks?.[0]?.plan_start_at;
+            await showGantt(focusStart);
         } catch (error) {
             errorMessage.textContent = error.message;
             errorMessage.hidden = false;
