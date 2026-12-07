@@ -159,3 +159,42 @@ def test_admin_cannot_disable_last_active_admin(client):
     )
     assert result.status_code == 409
     assert client.get("/api/me").json["user"]["role"] == "admin"
+
+
+def test_admin_renames_skill_without_losing_assignments(app, client):
+    headers = {"X-CSRF-Token": log_in(client).json["csrf_token"]}
+    created = client.post("/api/skills", json={"name": " 摄像 "}, headers=headers)
+    assert created.status_code == 201
+    skill = created.json["skill"]
+    assert skill["name"] == "摄像"
+    path = f"/api/skills/{skill['id']}"
+    second = client.post("/api/skills", json={"name": "导演"}, headers=headers).json["skill"]
+    assert second["sort"] > skill["sort"]
+    assert client.post("/api/skills", json={"name": "摄像"}, headers=headers).status_code == 409
+    assert client.patch(path, json={"name": "导演"}, headers=headers).status_code == 409
+    assert client.patch(path, json={"name": " "}, headers=headers).status_code == 400
+    assert client.patch("/api/skills/999", json={"name": "摄制"}, headers=headers).status_code == 404
+
+    member = client.post("/api/members", headers=headers, json={
+        "username": "camera", "display_name": "摄像师", "group_name": "制作",
+        "password": "test-password", "skill_ids": [skill["id"]],
+    }).json["member"]
+    workflow_id = client.post("/api/workflows", json={"name": "录制流程"}, headers=headers).json["workflow"]["id"]
+    workflow_path = f"/api/workflows/{workflow_id}"
+    assert client.post(workflow_path + "/steps", headers=headers, json={
+        "name": "录制", "primary_skill_id": skill["id"], "duration_hours": 1,
+    }).status_code == 201
+
+    viewer = app.test_client()
+    login = viewer.post("/api/login", json={"username": "camera", "password": "test-password"})
+    viewer_headers = {"X-CSRF-Token": login.json["csrf_token"]}
+    assert viewer.post("/api/skills", json={"name": "摄制"}, headers=viewer_headers).status_code == 403
+    assert viewer.patch(path, json={"name": "摄制"}, headers=viewer_headers).status_code == 403
+
+    renamed = client.patch(path, json={"name": "摄制"}, headers=headers)
+    assert renamed.status_code == 200
+    assert renamed.json["skill"] == {**skill, "name": "摄制"}
+    assert viewer.get("/api/skills").json["skills"] == [renamed.json["skill"], second]
+    resource = viewer.get("/api/resources").json["resources"][0]
+    assert resource["id"] == member["resource_id"] and resource["skill_ids"] == [skill["id"]]
+    assert viewer.get(workflow_path).json["workflow"]["steps"][0]["primary_skill_id"] == skill["id"]

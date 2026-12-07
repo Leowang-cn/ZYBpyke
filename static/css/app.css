@@ -325,6 +325,13 @@ h1 {
     font-weight: 650;
 }
 
+.skill-settings-summary {
+    padding: 0.9rem 1.15rem;
+    font-size: 1.2rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+
 .directory-status {
     margin: 0;
     padding: 1rem 1.15rem;

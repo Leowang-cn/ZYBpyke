@@ -1,6 +1,22 @@
 {% set is_admin = user.role == 'admin' %}
 <div id="member-directory" class="directory" data-member-id="{{ user.id }}" hidden>
     {% if is_admin %}
+        <details id="skill-settings" class="directory-card">
+            <summary class="skill-settings-summary">工种配置</summary>
+            <div class="directory-heading">
+                <button id="create-skill" class="primary-button" type="button">新增工种</button>
+            </div>
+            <p class="directory-status" role="status" hidden></p>
+            <div class="directory-table-wrap">
+                <table class="directory-table" aria-label="工种列表" hidden>
+                    <thead><tr>
+                        <th scope="col">工种名称</th>
+                        <th scope="col">操作</th>
+                    </tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </details>
         <section class="directory-card" data-list="members" aria-labelledby="member-list-title">
             <header class="directory-heading">
                 <h2 id="member-list-title">成员</h2>
@@ -58,6 +74,20 @@
     </section>
 </div>
 {% if is_admin %}
+    <dialog id="skill-dialog" class="edit-dialog" aria-labelledby="skill-dialog-title">
+        <form>
+            <h2 id="skill-dialog-title">新增工种</h2>
+            <div class="field">
+                <label for="skill-name">工种名称</label>
+                <input id="skill-name" name="name" autocomplete="off" required autofocus>
+            </div>
+            <p class="form-error" role="alert" hidden></p>
+            <div class="dialog-actions">
+                <button class="text-button" type="button" data-cancel>取消</button>
+                <button class="primary-button" type="submit">保存</button>
+            </div>
+        </form>
+    </dialog>
     <dialog id="member-dialog" class="edit-dialog" aria-labelledby="member-dialog-title">
         <form>
             <h2 id="member-dialog-title">新增成员</h2>

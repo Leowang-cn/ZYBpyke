@@ -46,6 +46,34 @@ def skill_list():
     return [dict(row) for row in rows]
 
 
+def _check_skill_name(conn, name, skill_id=None):
+    if conn.execute(
+        "SELECT 1 FROM skill WHERE name = ? AND id IS NOT ?", (name, skill_id)
+    ).fetchone():
+        raise Conflict("该工种名称已存在")
+
+
+def create_skill(name):
+    with db.tx() as conn:
+        _check_skill_name(conn, name)
+        sort = conn.execute("SELECT COALESCE(MAX(sort), -1) + 1 FROM skill").fetchone()[0]
+        skill_id = conn.execute(
+            "INSERT INTO skill (name, sort) VALUES (?, ?)", (name, sort)
+        ).lastrowid
+    return {"id": skill_id, "name": name, "sort": sort}
+
+
+def update_skill(skill_id, name):
+    with db.tx() as conn:
+        skill = conn.execute("SELECT id, name, sort FROM skill WHERE id = ?", (skill_id,)).fetchone()
+        if skill is None:
+            raise NotFound("工种不存在")
+        if name != skill["name"]:
+            _check_skill_name(conn, name, skill_id)
+            conn.execute("UPDATE skill SET name = ? WHERE id = ?", (name, skill_id))
+        return {**skill, "name": name}
+
+
 def resource_page(offset, limit, kind):
     rows = db.get_db().execute(
         RESOURCES_WITH_SKILLS

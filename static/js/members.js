@@ -3,6 +3,8 @@ import { apiFetch, showToast } from "./api.js";
 const directory = document.querySelector("#member-directory");
 const currentMemberId = Number(directory.dataset.memberId);
 const createButton = document.querySelector("#create-member");
+const skillSettings = document.querySelector("#skill-settings");
+const skillDialog = document.querySelector("#skill-dialog");
 const memberDialog = document.querySelector("#member-dialog");
 const resetDialog = document.querySelector("#reset-password-dialog");
 const resourceDialog = document.querySelector("#resource-dialog");
@@ -30,12 +32,15 @@ let skillsRequest;
 
 function loadSkills() {
     if (!skillsRequest) {
-        skillsRequest = apiFetch("/api/skills")
+        const request = apiFetch("/api/skills")
             .then(({ skills }) => skills)
             .catch((error) => {
-                skillsRequest = undefined;
+                if (skillsRequest === request) {
+                    skillsRequest = undefined;
+                }
                 throw error;
             });
+        skillsRequest = request;
     }
     return skillsRequest;
 }
@@ -141,9 +146,58 @@ async function loadPage(name, number = pages[name].number) {
 }
 
 export function showMemberDirectory() {
+    skillsRequest = undefined;
+    refreshMemberLists();
+}
+
+function refreshMemberLists() {
     for (const name of Object.keys(pages)) {
         loadPage(name);
     }
+    if (skillSettings?.open) {
+        renderSkillSettings();
+    }
+}
+
+let skillSettingsRequest;
+
+async function renderSkillSettings() {
+    const request = Symbol();
+    skillSettingsRequest = request;
+    const table = skillSettings.querySelector("table");
+    const status = skillSettings.querySelector('[role="status"]');
+    table.hidden = true;
+    status.hidden = false;
+    status.textContent = "正在加载工种…";
+
+    try {
+        const skills = await loadSkills();
+        if (skillSettingsRequest !== request) {
+            return;
+        }
+        const rows = table.tBodies[0];
+        rows.replaceChildren();
+        for (const skill of skills) {
+            const row = rows.insertRow();
+            row.insertCell().textContent = skill.name;
+            const actions = row.insertCell();
+            actions.className = "directory-actions";
+            actions.append(rowButton("编辑", "编辑工种 " + skill.name, () => openSkill(skill)));
+        }
+        table.hidden = skills.length === 0;
+        status.hidden = skills.length > 0;
+        status.textContent = "暂无工种。";
+    } catch (error) {
+        if (skillSettingsRequest === request) {
+            status.replaceChildren(error.message + " ", rowButton("重试", "重新加载工种", renderSkillSettings));
+        }
+    }
+}
+
+function openSkill(skill = null) {
+    const form = openDialog(skillDialog, skill);
+    form.querySelector("h2").textContent = skill ? "编辑工种" : "新增工种";
+    form.elements.name.value = skill?.name ?? "";
 }
 
 function openDialog(dialog, target = null) {
@@ -229,6 +283,21 @@ function openMember(member, skills) {
 }
 
 if (createButton) {
+    skillSettings.addEventListener("toggle", () => {
+        if (skillSettings.open) {
+            renderSkillSettings();
+        }
+    });
+    document.querySelector("#create-skill").addEventListener("click", () => openSkill());
+    bindDialog(skillDialog, (data, id) => apiFetch(id ? "/api/skills/" + id : "/api/skills", {
+        method: id ? "PATCH" : "POST",
+        body: { name: data.get("name") },
+    }), (_, id) => {
+        showToast(id ? "工种已更新。" : "工种已新增。");
+        skillsRequest = undefined;
+        refreshMemberLists();
+    });
+
     createButton.addEventListener("click", async () => openMember(null, await loadSkills()));
     const memberForm = memberDialog.querySelector("form");
     memberForm.elements.role.addEventListener("change", () => {

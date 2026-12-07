@@ -23,19 +23,6 @@ let page = 1;
 let listRequest;
 let detailRequest;
 let selectedId;
-let skillsRequest;
-
-function loadSkills() {
-    if (!skillsRequest) {
-        skillsRequest = apiFetch("/api/skills")
-            .then(({ skills }) => skills)
-            .catch((error) => {
-                skillsRequest = undefined;
-                throw error;
-            });
-    }
-    return skillsRequest;
-}
 
 function actionButton(label, description, onClick) {
     const button = document.createElement("button");
@@ -133,9 +120,9 @@ async function loadWorkflow(id) {
     detailStatus.hidden = false;
     detailStatus.textContent = "正在加载环节…";
     try {
-        const [{ workflow }, skills] = await Promise.all([
+        const [{ workflow }, { skills }] = await Promise.all([
             apiFetch("/api/workflows/" + id),
-            loadSkills(),
+            apiFetch("/api/skills"),
         ]);
         if (detailRequest === request) {
             const button = list.querySelector('[aria-current="true"]');

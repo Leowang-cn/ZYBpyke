@@ -1,4 +1,4 @@
-"""Members, fixed skills, and personnel and studio resource APIs."""
+"""Members, skills, and personnel and studio resource APIs."""
 
 from flask import Blueprint, jsonify, request
 from werkzeug.exceptions import BadRequest, Conflict, NotFound
@@ -131,6 +131,21 @@ def reset_password(member_id):
 @login_required
 def list_skills():
     return jsonify(skills=service.skill_list())
+
+
+@members.post("/skills")
+@admin_required
+def create_skill():
+    name = _text(_json_fields({"name"})["name"], "工种名称")
+    return jsonify(skill=service.create_skill(name)), 201
+
+
+@members.patch("/skills/<int:skill_id>")
+@admin_required
+def update_skill(skill_id):
+    _id_in_range(skill_id, "工种")
+    name = _text(_json_fields({"name"})["name"], "工种名称")
+    return jsonify(skill=service.update_skill(skill_id, name))
 
 
 @members.get("/resources")
